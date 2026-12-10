@@ -92,10 +92,38 @@ const agregarAlCarrito = async (producto) => {
     }
 };
 
-// Cantidad de productos diferentes en el carrito
+// Cantidad total de unidades en el carrito
 const cantidadProductosCarrito = computed(() => {
-    return carrito.value.length;
+    return carrito.value.reduce((total, producto) => total + producto.cantidad, 0);
 });
+
+// Calcular subtotales y total del pedido
+const calcularSubtotal = (producto) => {
+    return Number(producto.precio) * producto.cantidad;
+};
+
+const totalPedido = computed(() => {
+    return carrito.value.reduce(
+        (total, producto) => total + calcularSubtotal(producto),
+        0
+    );
+});
+
+// Actualizar cantidades sin permitir valores menores a una unidad
+const cambiarCantidad = (producto, cambio) => {
+    const nuevaCantidad = producto.cantidad + cambio;
+
+    if (nuevaCantidad >= 1) {
+        producto.cantidad = nuevaCantidad;
+    }
+};
+
+// Eliminar un producto del carrito
+const eliminarDelCarrito = (idProducto) => {
+    carrito.value = carrito.value.filter(
+        producto => producto.id_producto !== idProducto
+    );
+};
 
 // Estados de consulta
 const cargando = ref(true);
@@ -255,11 +283,49 @@ onMounted(() => {
                     <div class="carrito-producto-informacion">
                         <h3>{{ producto.nombre }}</h3>
         
-                        <p>{{ formatearPrecio(producto.precio) }}</p>
-        
-                        <span>Cantidad: {{ producto.cantidad }}</span>
+                        <p>Precio unitario: {{ formatearPrecio(producto.precio) }}</p>
+
+                        <div class="carrito-cantidad">
+                            <span>Cantidad:</span>
+                            <div class="control-cantidad">
+                                <button
+                                    type="button"
+                                    aria-label="Disminuir cantidad"
+                                    :disabled="producto.cantidad <= 1"
+                                    @click="cambiarCantidad(producto, -1)"
+                                >
+                                    −
+                                </button>
+                                <span>{{ producto.cantidad }}</span>
+                                <button
+                                    type="button"
+                                    aria-label="Aumentar cantidad"
+                                    @click="cambiarCantidad(producto, 1)"
+                                >
+                                    +
+                                </button>
+                            </div>
+                        </div>
+
+                        <p class="carrito-subtotal">
+                            Subtotal: {{ formatearPrecio(calcularSubtotal(producto)) }}
+                        </p>
                     </div>
+
+                    <button
+                        type="button"
+                        class="boton-eliminar-producto"
+                        :aria-label="`Eliminar ${producto.nombre} del carrito`"
+                        @click="eliminarDelCarrito(producto.id_producto)"
+                    >
+                        Eliminar
+                    </button>
                 </article>
+
+                <div class="carrito-total">
+                    <span>Total del pedido</span>
+                    <strong>{{ formatearPrecio(totalPedido) }}</strong>
+                </div>
             </div>
         </section>
 
@@ -1035,6 +1101,11 @@ onMounted(() => {
     font-size: 16px;
 }
 
+.carrito-producto-informacion {
+    flex: 1;
+    min-width: 0;
+}
+
 .carrito-producto-informacion p {
     margin: 0 0 7px;
     color: var(--marca);
@@ -1044,6 +1115,82 @@ onMounted(() => {
 .carrito-producto-informacion span {
     color: var(--texto-secundario);
     font-size: 13px;
+}
+
+.carrito-cantidad {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 8px;
+    color: var(--texto-secundario);
+    font-size: 13px;
+}
+
+.control-cantidad {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.control-cantidad button {
+    width: 32px;
+    height: 32px;
+    border: 1px solid var(--borde);
+    border-radius: 9px;
+    background: var(--blanco);
+    color: var(--marca);
+    font-size: 18px;
+    font-weight: 700;
+}
+
+.control-cantidad button:disabled {
+    cursor: not-allowed;
+    opacity: 0.45;
+}
+
+.control-cantidad span {
+    min-width: 16px;
+    color: var(--texto);
+    font-weight: 700;
+    text-align: center;
+}
+
+.carrito-producto-informacion .carrito-subtotal {
+    margin: 0;
+    color: var(--texto);
+    font-size: 14px;
+}
+
+.boton-eliminar-producto {
+    align-self: center;
+    padding: 9px 12px;
+    border: 1px solid var(--borde);
+    border-radius: 10px;
+    background: var(--blanco);
+    color: var(--marca);
+    font-weight: 700;
+}
+
+.boton-eliminar-producto:hover {
+    border-color: var(--marca);
+    background: var(--marca);
+    color: var(--blanco);
+}
+
+.carrito-total {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 18px;
+    margin-top: 8px;
+    padding: 18px 8px 4px;
+    border-top: 1px solid var(--borde);
+    font-size: 16px;
+}
+
+.carrito-total strong {
+    color: var(--marca);
+    font-size: 20px;
 }
 
 @media (max-width: 640px) {
@@ -1057,6 +1204,7 @@ onMounted(() => {
     }
 
     .carrito-producto {
+        flex-wrap: wrap;
         gap: 12px;
         padding: 10px;
     }
@@ -1064,6 +1212,19 @@ onMounted(() => {
     .carrito-producto-imagen {
         width: 85px;
         height: 75px;
+    }
+
+    .boton-eliminar-producto {
+        margin-left: auto;
+    }
+
+    .carrito-total {
+        gap: 10px;
+        font-size: 14px;
+    }
+
+    .carrito-total strong {
+        font-size: 17px;
     }
 }
 
