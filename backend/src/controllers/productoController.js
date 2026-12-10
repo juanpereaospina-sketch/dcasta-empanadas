@@ -21,12 +21,13 @@ const obtenerProductos = async (req, res) => {
 
         res.json(resultado.rows);
 
-    } catch (error) {
-        console.error('Error al obtener productos:', error.message);
-        res.status(500).json({
-            mensaje: 'Error al consultar los productos'
-        });
-    }
+   } catch (error) {
+    console.error('ERROR COMPLETO AL CONSULTAR EL CATÁLOGO:', error);
+
+    res.status(500).json({
+        mensaje: 'Error al consultar los productos disponibles'
+    });
+}
 };
 
 // Obtener únicamente los productos disponibles para el catálogo público

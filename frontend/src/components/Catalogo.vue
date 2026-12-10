@@ -9,6 +9,16 @@ const productos = ref([]);
 // Productos agregados al carrito
 const carrito = ref([]);
 
+// Controlar la visualización del resumen
+const mostrarResumen = ref(false);
+
+// Datos de contacto del cliente
+const datosCliente = ref({
+    nombre: '',
+    telefono: '',
+    direccion: ''
+});
+
 // Controlar la visibilidad del carrito
 const mostrarCarrito = ref(false);
 
@@ -76,12 +86,13 @@ const agregarAlCarrito = async (producto) => {
 
         // Incorporar producto al carrito
         carrito.value.push({
-            id_producto: productoActualizado.id_producto,
-            nombre: productoActualizado.nombre,
-            precio: productoActualizado.precio,
-            imagen_url: productoActualizado.imagen_url,
-            cantidad: 1
-        });
+    id_producto: productoActualizado.id_producto,
+    nombre: productoActualizado.nombre,
+    precio: Number(productoActualizado.precio),
+    imagen_url: productoActualizado.imagen_url,
+    presentacion: productoActualizado.presentacion || 'No especificada',
+    cantidad: 1
+});
 
         mensajeCarrito.value = 'Producto agregado al carrito correctamente.';
         tipoMensajeCarrito.value = 'exito';
@@ -92,10 +103,173 @@ const agregarAlCarrito = async (producto) => {
     }
 };
 
-// Cantidad de productos diferentes en el carrito
+// Cantidad total de unidades o paquetes en el carrito
 const cantidadProductosCarrito = computed(() => {
-    return carrito.value.length;
+    return carrito.value.reduce(
+        (total, producto) => total + Number(producto.cantidad),
+        0
+    );
 });
+
+// Calcular subtotal de cada producto
+const calcularSubtotal = (producto) => {
+    return Number(producto.precio) * Number(producto.cantidad);
+};
+
+// Calcular el total del pedido
+const totalPedido = computed(() => {
+    return carrito.value.reduce(
+        (total, producto) => total + calcularSubtotal(producto),
+        0
+    );
+});
+
+
+// US-14: Controlar la vista previa del mensaje
+const mostrarVistaPreviaMensaje = ref(false);
+
+// US-15: Número de WhatsApp de prueba
+// Código de país de Colombia + número ficticio
+const NUMERO_WHATSAPP = '573174340952';
+
+// Copiar el mensaje si WhatsApp no se puede abrir
+const copiarMensajePedido = async () => {
+    try {
+        await navigator.clipboard.writeText(mensajePedido.value);
+        alert('Mensaje copiado. Puedes pegarlo en WhatsApp.');
+    } catch (error) {
+        alert('No fue posible copiar el mensaje. Intenta nuevamente.');
+    }
+};
+
+// Generar el mensaje con los datos actuales del pedido
+const mensajePedido = computed(() => {
+    const lineasProductos = carrito.value.map((producto, indice) => {
+        return [
+            `${indice + 1}. ${producto.nombre}`,
+            `   Presentación: ${producto.presentacion || 'No especificada'}`,
+            `   Cantidad: ${producto.cantidad}`,
+            `   Precio: ${formatearPrecio(producto.precio)}`,
+            `   Subtotal: ${formatearPrecio(calcularSubtotal(producto))}`
+        ].join('\n');
+    });
+
+    const nombre = datosCliente.value.nombre.trim();
+    const telefono = datosCliente.value.telefono.trim();
+    const direccion = datosCliente.value.direccion.trim();
+
+    return [
+        'RESUMEN DEL PEDIDO',
+        '',
+        `Cliente: ${nombre}`,
+        `Teléfono: ${telefono}`,
+        ...(direccion ? [`Dirección de entrega: ${direccion}`] : []),
+        '',
+        'PRODUCTOS:',
+        ...lineasProductos,
+        '',
+        `TOTAL DEL PEDIDO: ${formatearPrecio(totalPedido.value)}`
+    ].join('\n');
+});
+
+// Validar la información antes de mostrar la vista previa
+const generarVistaPreviaMensaje = () => {
+    if (carrito.value.length === 0) {
+        alert('Debes agregar productos al carrito.');
+        return;
+    }
+
+    if (!datosCliente.value.nombre.trim()) {
+        alert('Debes ingresar el nombre del cliente.');
+        return;
+    }
+
+    if (!datosCliente.value.telefono.trim()) {
+        alert('Debes ingresar el teléfono del cliente.');
+        return;
+    }
+
+    mostrarVistaPreviaMensaje.value = true;
+};
+
+// US-15: Abrir WhatsApp con el mensaje del pedido
+const abrirWhatsApp = () => {
+    if (carrito.value.length === 0) {
+        alert('Debes agregar productos al carrito.');
+        return;
+    }
+
+    if (
+        !datosCliente.value.nombre.trim() ||
+        !datosCliente.value.telefono.trim()
+    ) {
+        alert('Completa los datos de contacto antes de continuar.');
+        return;
+    }
+
+    const mensaje = encodeURIComponent(mensajePedido.value);
+
+    const enlaceWhatsApp =
+        `https://wa.me/${NUMERO_WHATSAPP}?text=${mensaje}`;
+
+    window.open(enlaceWhatsApp, '_blank');
+};
+
+// Aumentar cantidad
+const aumentarCantidad = (id) => {
+    const producto = carrito.value.find(
+        item => item.id_producto === id
+    );
+
+    if (producto) {
+        producto.cantidad++;
+    }
+};
+
+// Disminuir cantidad sin permitir valores menores a uno
+const disminuirCantidad = (id) => {
+    const producto = carrito.value.find(
+        item => item.id_producto === id
+    );
+
+    if (producto && producto.cantidad > 1) {
+        producto.cantidad--;
+    }
+};
+
+// Eliminar producto del carrito
+const eliminarDelCarrito = (id) => {
+    carrito.value = carrito.value.filter(
+        item => item.id_producto !== id
+    );
+};
+
+// Abrir el resumen del pedido
+const abrirResumen = () => {
+    if (carrito.value.length === 0) {
+        mensajeCarrito.value = 'Agrega al menos un producto para continuar.';
+        tipoMensajeCarrito.value = 'error';
+        return;
+    }
+
+    mostrarCarrito.value = false;
+    mostrarResumen.value = true;
+};
+
+// Regresar al carrito para editar el pedido
+const volverAlCarrito = () => {
+    mostrarResumen.value = false;
+    mostrarCarrito.value = true;
+};
+
+// Formatear precios en pesos colombianos
+const formatearPrecio = (precio) => {
+    return new Intl.NumberFormat('es-CO', {
+        style: 'currency',
+        currency: 'COP',
+        maximumFractionDigits: 0
+    }).format(Number(precio));
+};
 
 // Estados de consulta
 const cargando = ref(true);
@@ -139,15 +313,6 @@ const productosDeCategoria = computed(() => {
         producto.categoria === categoriaSeleccionada.value
     );
 });
-
-// Formatear precios en pesos colombianos
-const formatearPrecio = (precio) => {
-    return new Intl.NumberFormat('es-CO', {
-        style: 'currency',
-        currency: 'COP',
-        maximumFractionDigits: 0
-    }).format(Number(precio));
-};
 
 // Consultar catálogo
 const cargarCatalogo = async () => {
@@ -211,57 +376,259 @@ onMounted(() => {
         </div>
 
         <!-- Carrito de compras -->
-        <section v-if="mostrarCarrito" class="seccion-carrito">
-            <div class="carrito-encabezado">
-                <div>
-                    <h2>Mi carrito</h2>
-                    <p>Productos que deseas incluir en tu pedido.</p>
-                </div>
-        
-                <button
-                    class="boton-cerrar-carrito"
-                    @click="mostrarCarrito = false"
+<section v-if="mostrarCarrito" class="seccion-carrito">
+
+    <div class="carrito-encabezado">
+        <div>
+            <h2>Mi carrito</h2>
+            <p>Productos que deseas incluir en tu pedido.</p>
+        </div>
+
+        <button
+            class="boton-cerrar-carrito"
+            @click="mostrarCarrito = false"
+        >
+            Cerrar
+        </button>
+    </div>
+
+    <!-- Carrito vacío -->
+    <div v-if="carrito.length === 0" class="carrito-vacio">
+        <h3>Tu carrito está vacío</h3>
+        <p>Agrega tus empanadas favoritas para comenzar.</p>
+    </div>
+
+    <!-- Productos agregados -->
+    <div v-else class="carrito-productos">
+
+        <article
+            v-for="producto in carrito"
+            :key="producto.id_producto"
+            class="carrito-producto"
+        >
+            <div class="carrito-producto-imagen">
+                <img
+                    v-if="producto.imagen_url"
+                    :src="producto.imagen_url"
+                    :alt="producto.nombre"
                 >
-                    Cerrar
+
+                <div v-else class="imagen-placeholder">
+                    <span>D'CASTA</span>
+                    <small>EMPANADAS ARTESANALES</small>
+                </div>
+            </div>
+
+            <div class="carrito-producto-informacion">
+                <h3>{{ producto.nombre }}</h3>
+
+                <p>
+                    Precio unitario:
+                    {{ formatearPrecio(producto.precio) }}
+                </p>
+
+                <p class="carrito-presentacion">
+                    Presentación: {{ producto.presentacion }}
+                </p>
+
+                <div class="control-cantidad">
+                    <button
+                        type="button"
+                        @click="disminuirCantidad(producto.id_producto)"
+                        :disabled="producto.cantidad <= 1"
+                    >
+                        −
+                    </button>
+
+                    <span>{{ producto.cantidad }}</span>
+
+                    <button
+                        type="button"
+                        @click="aumentarCantidad(producto.id_producto)"
+                    >
+                        +
+                    </button>
+                </div>
+
+                <p class="carrito-subtotal">
+                    Subtotal:
+                    {{ formatearPrecio(calcularSubtotal(producto)) }}
+                </p>
+
+                <button
+                    type="button"
+                    class="boton-eliminar-producto"
+                    @click="eliminarDelCarrito(producto.id_producto)"
+                >
+                    Eliminar
                 </button>
             </div>
-        
-            <!-- Carrito vacío -->
-            <div v-if="carrito.length === 0" class="carrito-vacio">
-                <h3>Tu carrito está vacío</h3>
-                <p>Agrega tus empanadas favoritas para comenzar.</p>
-            </div>
-        
-            <!-- Productos agregados -->
-            <div v-else class="carrito-productos">
-                <article
-                    v-for="producto in carrito"
-                    :key="producto.id_producto"
-                    class="carrito-producto"
+        </article>
+
+    </div>
+
+    <!-- Total -->
+    <div v-if="carrito.length > 0" class="carrito-total">
+        <span>Total del pedido:</span>
+        <strong>{{ formatearPrecio(totalPedido) }}</strong>
+    </div>
+
+    <button
+        v-if="carrito.length > 0"
+        class="boton-ver-resumen"
+        @click="abrirResumen"
+    >
+        Continuar con el resumen
+    </button>
+
+</section>
+
+<!-- Resumen del pedido - US-13 -->
+<section v-if="mostrarResumen" class="seccion-resumen">
+
+    <div class="resumen-encabezado">
+        <span class="subtitulo">ANTES DE CONFIRMAR</span>
+        <h2>Resumen de tu pedido</h2>
+        <p>Verifica que los productos y valores sean correctos.</p>
+    </div>
+
+    <!-- Pedido vacío -->
+    <div v-if="carrito.length === 0" class="carrito-vacio">
+        <h3>No hay productos en tu pedido</h3>
+        <p>Debes agregar productos antes de continuar.</p>
+
+        <button @click="volverAlCarrito">
+            Volver al carrito
+        </button>
+    </div>
+
+    <template v-else>
+
+        <!-- Productos del pedido -->
+        <div class="resumen-productos">
+
+            <article
+                v-for="producto in carrito"
+                :key="producto.id_producto"
+                class="resumen-producto"
+            >
+                <div>
+                    <h3>{{ producto.nombre }}</h3>
+
+                    <p>
+                        Presentación: {{ producto.presentacion }}
+                    </p>
+
+                    <p>
+                        Cantidad: {{ producto.cantidad }}
+                    </p>
+
+                    <p>
+                        Precio unitario:
+                        {{ formatearPrecio(producto.precio) }}
+                    </p>
+                </div>
+
+                <strong>
+                    {{ formatearPrecio(calcularSubtotal(producto)) }}
+                </strong>
+            </article>
+
+        </div>
+
+        <!-- Total general -->
+        <div class="resumen-total">
+            <span>Total del pedido</span>
+            <strong>{{ formatearPrecio(totalPedido) }}</strong>
+        </div>
+
+        <!-- Datos del cliente -->
+        <div class="resumen-datos-cliente">
+
+            <h3>Datos de contacto</h3>
+
+            <div class="campo-resumen">
+                <label for="nombreCliente">Nombre completo</label>
+                <input
+                    id="nombreCliente"
+                    v-model.trim="datosCliente.nombre"
+                    type="text"
+                    placeholder="Ingresa tu nombre"
                 >
-                    <div class="carrito-producto-imagen">
-                        <img
-                            v-if="producto.imagen_url"
-                            :src="producto.imagen_url"
-                            :alt="producto.nombre"
-                        >
-        
-                        <div v-else class="imagen-placeholder">
-                            <span>D'CASTA</span>
-                            <small>EMPANADAS ARTESANALES</small>
-                        </div>
-                    </div>
-        
-                    <div class="carrito-producto-informacion">
-                        <h3>{{ producto.nombre }}</h3>
-        
-                        <p>{{ formatearPrecio(producto.precio) }}</p>
-        
-                        <span>Cantidad: {{ producto.cantidad }}</span>
-                    </div>
-                </article>
             </div>
-        </section>
+
+            <div class="campo-resumen">
+                <label for="telefonoCliente">Número telefónico</label>
+                <input
+                    id="telefonoCliente"
+                    v-model.trim="datosCliente.telefono"
+                    type="tel"
+                    placeholder="Ingresa tu teléfono"
+                >
+            </div>
+
+            <div class="campo-resumen">
+                <label for="direccionCliente">
+                    Dirección de entrega (opcional)
+                </label>
+                <input
+                    id="direccionCliente"
+                    v-model.trim="datosCliente.direccion"
+                    type="text"
+                    placeholder="Ingresa tu dirección si necesitas domicilio"
+                >
+            </div>
+
+        </div>
+
+        <!-- Acciones -->
+        <div class="resumen-acciones">
+
+            <button
+                type="button"
+                class="boton-volver-carrito"
+                @click="volverAlCarrito"
+            >
+                Regresar y editar pedido
+            </button>
+
+            <button
+    type="button"
+    class="boton-continuar-pedido"
+    @click="generarVistaPreviaMensaje"
+>
+    Generar mensaje del pedido
+</button>
+
+        </div>
+        <!-- Vista previa del mensaje - US-14 -->
+<div v-if="mostrarVistaPreviaMensaje" class="vista-previa-mensaje">
+
+    <h3>Vista previa del mensaje</h3>
+
+    <pre>{{ mensajePedido }}</pre>
+
+    <button
+    type="button"
+    class="boton-continuar-pedido"
+    @click="abrirWhatsApp"
+>
+    Enviar pedido por WhatsApp
+</button>
+
+<button
+    type="button"
+    class="boton-volver-carrito"
+    @click="copiarMensajePedido"
+>
+    Copiar mensaje
+</button>
+
+</div>
+
+    </template>
+
+</section>
 
         <main class="contenedor">
 
@@ -1234,4 +1601,219 @@ onMounted(() => {
         grid-template-columns: 1fr;
     }
 }
+
+/* Controles de cantidad */
+.control-cantidad {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    margin: 12px 0;
+}
+
+.control-cantidad button {
+    width: 32px;
+    height: 32px;
+    border: 1px solid var(--borde);
+    border-radius: 8px;
+    background: var(--beige);
+    color: var(--marca);
+    font-size: 19px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.control-cantidad button:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.carrito-presentacion {
+    color: var(--texto-secundario);
+    font-size: 12px;
+}
+
+.carrito-subtotal {
+    color: var(--marca);
+    font-weight: 800;
+}
+
+.boton-eliminar-producto {
+    border: none;
+    background: transparent;
+    color: #a93226;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.carrito-total,
+.resumen-total {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+    padding: 20px 0;
+    margin-top: 20px;
+    border-top: 1px solid var(--borde);
+    font-size: 17px;
+}
+
+.carrito-total strong,
+.resumen-total strong {
+    color: var(--marca);
+    font-size: 21px;
+}
+
+.boton-ver-resumen,
+.boton-continuar-pedido {
+    padding: 13px 22px;
+    border: none;
+    border-radius: 12px;
+    background: var(--marca);
+    color: white;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.seccion-resumen {
+    width: min(900px, 90%);
+    margin: 30px auto;
+    padding: 30px;
+    background: var(--blanco);
+    border: 1px solid var(--borde);
+    border-radius: 22px;
+    box-shadow: var(--sombra);
+}
+
+.resumen-encabezado {
+    margin-bottom: 25px;
+}
+
+.resumen-encabezado h2 {
+    margin: 10px 0;
+    font-size: 28px;
+}
+
+.resumen-encabezado p {
+    color: var(--texto-secundario);
+}
+
+.resumen-producto {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+    padding: 18px 0;
+    border-bottom: 1px solid var(--borde);
+}
+
+.resumen-producto h3 {
+    margin-bottom: 8px;
+}
+
+.resumen-producto p {
+    margin: 5px 0;
+    color: var(--texto-secundario);
+    font-size: 13px;
+}
+
+.resumen-producto strong {
+    color: var(--marca);
+    white-space: nowrap;
+}
+
+.resumen-datos-cliente {
+    margin-top: 30px;
+}
+
+.resumen-datos-cliente h3 {
+    margin-bottom: 20px;
+}
+
+.campo-resumen {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 17px;
+}
+
+.campo-resumen label {
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.campo-resumen input {
+    width: 100%;
+    padding: 13px;
+    border: 1px solid var(--borde);
+    border-radius: 10px;
+    background: var(--fondo);
+    color: var(--texto);
+    outline-color: var(--marca);
+}
+
+.resumen-acciones {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 30px;
+}
+
+.boton-volver-carrito {
+    padding: 13px 20px;
+    border: 1px solid var(--borde);
+    border-radius: 12px;
+    background: var(--beige);
+    color: var(--marca);
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.boton-continuar-pedido:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+@media (max-width: 650px) {
+    .seccion-resumen {
+        padding: 20px;
+    }
+
+    .resumen-producto {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .resumen-acciones {
+        flex-direction: column;
+    }
+
+    .resumen-acciones button {
+        width: 100%;
+    }
+}
+
+/* Vista previa del mensaje - US-14 */
+.vista-previa-mensaje {
+    margin-top: 25px;
+    padding: 22px;
+    border: 1px solid var(--borde);
+    border-radius: 15px;
+    background: var(--fondo);
+}
+
+.vista-previa-mensaje h3 {
+    margin-bottom: 15px;
+    color: var(--marca);
+}
+
+.vista-previa-mensaje pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-family: inherit;
+    font-size: 14px;
+    line-height: 1.7;
+    color: var(--texto);
+}
+
 </style>
