@@ -2444,11 +2444,6 @@ onBeforeUnmount(() => {
     white-space: nowrap;
 }
 
-
-.resumen-datos-cliente {
-    margin-top: 10px;
-}
-
 .resumen-datos-cliente h3 {
     margin-bottom: 20px;
     color: var(--marca);
@@ -3286,6 +3281,27 @@ onBeforeUnmount(() => {
     font-size: 13px;
 }
 
+}
+
+@media (min-width: 1024px) {
+    .resumen-datos-cliente {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        column-gap: 20px;
+    }
+
+    .resumen-datos-cliente h3 {
+        grid-column: 1 / -1;
+    }
+
+    .campo-resumen {
+        max-width: none;
+        width: 100%;
+    }
+
+    .campo-resumen:last-child {
+        grid-column: 1 / -1;
+    }
 }
 
 </style>
