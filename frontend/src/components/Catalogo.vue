@@ -1,6 +1,5 @@
-
 <script setup>
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
 import { obtenerCatalogo, obtenerDetalleProducto } from '../services/catalogoService';
 
 // Productos obtenidos desde Neon
@@ -19,21 +18,165 @@ const datosCliente = ref({
     direccion: ''
 });
 
+
+// Errores de validación de los datos del cliente
+const erroresCliente = ref({
+    nombre: '',
+    telefono: ''
+});
+
+
+// Validar los datos de contacto
+
+const validarDatosCliente = () => {
+    erroresCliente.value.nombre = '';
+    erroresCliente.value.telefono = '';
+
+    const nombre = datosCliente.value.nombre.trim();
+    const telefono = datosCliente.value.telefono.trim();
+
+    // Validar nombre
+    if (!nombre) {
+        erroresCliente.value.nombre = 'Este campo es obligatorio.';
+    } else if (!/^[\p{L}\p{M}\s'-]+$/u.test(nombre)) {
+        erroresCliente.value.nombre =
+            'El nombre solo puede contener letras y espacios.';
+    }
+
+    // Validar teléfono
+    if (!telefono) {
+        erroresCliente.value.telefono = 'Este campo es obligatorio.';
+    } else {
+        const telefonoLimpio = telefono.replace(/[\s()-]/g, '');
+
+        if (!/^\d+$/.test(telefonoLimpio)) {
+            erroresCliente.value.telefono =
+                'El teléfono solo puede contener números.';
+        } else if (!/^3\d{9}$/.test(telefonoLimpio)) {
+            erroresCliente.value.telefono =
+                'Ingresa un celular válido de 10 dígitos que comience por 3.';
+        }
+    }
+
+    return !erroresCliente.value.nombre &&
+           !erroresCliente.value.telefono;
+};
+
 // Controlar la visibilidad del carrito
 const mostrarCarrito = ref(false);
 
 // Mensaje de respuesta al agregar productos
-const mensajeCarrito = ref('');
-const tipoMensajeCarrito = ref('');
+const notificaciones = ref([]);
+
+let siguienteNotificacionId = 0;
+
+// Mostrar una notificación
+const mostrarNotificacion = (mensaje, tipo) => {
+    const id = ++siguienteNotificacionId;
+
+    notificaciones.value.push({
+        id,
+        mensaje,
+        tipo
+    });
+
+    // Priorizar errores sobre mensajes de éxito
+    notificaciones.value.sort((a, b) => {
+        return (a.tipo === 'error' ? 0 : 1) -
+               (b.tipo === 'error' ? 0 : 1);
+    });
+
+    // Desaparecer automáticamente después de 4 segundos
+    setTimeout(() => {
+        quitarNotificacion(id);
+    }, 4000);
+};
+
+// Cerrar una notificación
+const quitarNotificacion = (id) => {
+    notificaciones.value = notificaciones.value.filter(
+        notificacion => notificacion.id !== id
+    );
+};
 
 // Detalle del producto seleccionado
 const productoSeleccionado = ref(null);
+const cantidadDetalle = ref(1);
 const productoSeleccionadoId = ref(null);
 const cargandoDetalle = ref(false);
 const errorDetalle = ref(false);
 
+// Historial de navegación de D'Casta
+const navegarA = (vista, productoId = null) => {
+    window.history.pushState(
+        {
+            dcastaEmpanadas: true,
+            vista,
+            productoId
+        },
+        '',
+        window.location.href
+    );
+};
+
+// Abrir el carrito
+const abrirCarrito = () => {
+    if (mostrarCarrito.value) return;
+
+    navegarA('carrito');
+
+    mostrarCarrito.value = true;
+    mostrarResumen.value = false;
+
+    cerrarDetalle(false);
+};
+
+// Cerrar el carrito y regresar a la vista anterior
+const cerrarCarrito = () => {
+    if (
+        window.history.state?.dcastaEmpanadas &&
+        window.history.state.vista === 'carrito'
+    ) {
+        window.history.back();
+    } else {
+        mostrarCarrito.value = false;
+    }
+};
+
+// Alternar el carrito desde el encabezado
+const alternarCarrito = () => {
+    if (mostrarCarrito.value) {
+        cerrarCarrito();
+    } else {
+        abrirCarrito();
+    }
+};
+
+// Controlar el botón Atrás y Adelante del navegador
+const controlarHistorial = (evento) => {
+    const estado = evento.state;
+
+    if (!estado?.dcastaEmpanadas) {
+        return;
+    }
+
+    mostrarCarrito.value = estado.vista === 'carrito';
+    mostrarResumen.value = estado.vista === 'resumen';
+
+    if (estado.vista === 'detalle' && estado.productoId) {
+        verDetalleProducto(estado.productoId, false);
+    } else {
+        cerrarDetalle(false);
+    }
+};
+
 // Consultar detalle de un producto
-const verDetalleProducto = async (id) => {
+const verDetalleProducto = async (id, agregarHistorial = true) => {
+
+    if (agregarHistorial) {
+        navegarA('detalle', id);
+    }
+
     productoSeleccionadoId.value = id;
     productoSeleccionado.value = null;
     errorDetalle.value = false;
@@ -52,14 +195,18 @@ const verDetalleProducto = async (id) => {
 };
 
 // Cerrar detalle del producto
-const cerrarDetalle = () => {
+const cerrarDetalle = (limpiarHistorial = true) => {
     productoSeleccionado.value = null;
     productoSeleccionadoId.value = null;
     errorDetalle.value = false;
+
+    if (limpiarHistorial) {
+        // El cierre manual se conectará al historial en el siguiente paso.
+    }
 };
 
 // Agregar un producto al carrito
-const agregarAlCarrito = async (producto) => {
+const agregarAlCarrito = async (producto, cantidad = 1) => {
     try {
         // Consultar nuevamente la disponibilidad en Neon
         const productoActualizado = await obtenerDetalleProducto(
@@ -68,8 +215,10 @@ const agregarAlCarrito = async (producto) => {
 
         // Verificar que el producto siga disponible
         if (!productoActualizado.disponible) {
-            mensajeCarrito.value = 'Este producto ya no está disponible.';
-            tipoMensajeCarrito.value = 'error';
+            mostrarNotificacion(
+                'Este producto ya no está disponible.',
+                'error'
+            );
             return;
         }
 
@@ -79,27 +228,30 @@ const agregarAlCarrito = async (producto) => {
         );
 
         if (productoExistente) {
-            mensajeCarrito.value = 'Este producto ya está en tu carrito.';
-            tipoMensajeCarrito.value = 'error';
+           mostrarNotificacion('Este producto ya está en tu carrito.', 'error');
             return;
         }
 
         // Incorporar producto al carrito
         carrito.value.push({
-    id_producto: productoActualizado.id_producto,
-    nombre: productoActualizado.nombre,
-    precio: Number(productoActualizado.precio),
-    imagen_url: productoActualizado.imagen_url,
-    presentacion: productoActualizado.presentacion || 'No especificada',
-    cantidad: 1
-});
+            id_producto: productoActualizado.id_producto,
+            nombre: productoActualizado.nombre,
+            precio: Number(productoActualizado.precio),
+            imagen_url: productoActualizado.imagen_url,
+            presentacion: productoActualizado.presentacion || 'No especificada',
+            cantidad: Number(cantidad)
+        });
 
-        mensajeCarrito.value = 'Producto agregado al carrito correctamente.';
-        tipoMensajeCarrito.value = 'exito';
+        mostrarNotificacion(
+            'Producto agregado al carrito correctamente.',
+            'exito'
+        );
 
     } catch (error) {
-        mensajeCarrito.value = 'No fue posible verificar la disponibilidad del producto.';
-        tipoMensajeCarrito.value = 'error';
+        mostrarNotificacion(
+            'No fue posible verificar la disponibilidad del producto.',
+            'error'
+        );
     }
 };
 
@@ -123,10 +275,6 @@ const totalPedido = computed(() => {
         0
     );
 });
-
-
-// US-14: Controlar la vista previa del mensaje
-const mostrarVistaPreviaMensaje = ref(false);
 
 // US-15: Número de WhatsApp de prueba
 // Código de país de Colombia + número ficticio
@@ -172,25 +320,6 @@ const mensajePedido = computed(() => {
     ].join('\n');
 });
 
-// Validar la información antes de mostrar la vista previa
-const generarVistaPreviaMensaje = () => {
-    if (carrito.value.length === 0) {
-        alert('Debes agregar productos al carrito.');
-        return;
-    }
-
-    if (!datosCliente.value.nombre.trim()) {
-        alert('Debes ingresar el nombre del cliente.');
-        return;
-    }
-
-    if (!datosCliente.value.telefono.trim()) {
-        alert('Debes ingresar el teléfono del cliente.');
-        return;
-    }
-
-    mostrarVistaPreviaMensaje.value = true;
-};
 
 // US-15: Abrir WhatsApp con el mensaje del pedido
 const abrirWhatsApp = () => {
@@ -199,21 +328,20 @@ const abrirWhatsApp = () => {
         return;
     }
 
-    if (
-        !datosCliente.value.nombre.trim() ||
-        !datosCliente.value.telefono.trim()
-    ) {
-        alert('Completa los datos de contacto antes de continuar.');
+    if (!validarDatosCliente()) {
         return;
     }
 
     const mensaje = encodeURIComponent(mensajePedido.value);
 
+    const telefono = NUMERO_WHATSAPP.replace(/\D/g, '');
+
     const enlaceWhatsApp =
-        `https://wa.me/${NUMERO_WHATSAPP}?text=${mensaje}`;
+        `https://wa.me/${telefono}?text=${mensaje}`;
 
     window.open(enlaceWhatsApp, '_blank');
 };
+
 
 // Aumentar cantidad
 const aumentarCantidad = (id) => {
@@ -247,10 +375,14 @@ const eliminarDelCarrito = (id) => {
 // Abrir el resumen del pedido
 const abrirResumen = () => {
     if (carrito.value.length === 0) {
-        mensajeCarrito.value = 'Agrega al menos un producto para continuar.';
-        tipoMensajeCarrito.value = 'error';
+        mostrarNotificacion(
+            'Agrega al menos un producto para continuar.',
+            'error'
+        );
         return;
     }
+
+    navegarA('resumen');
 
     mostrarCarrito.value = false;
     mostrarResumen.value = true;
@@ -258,8 +390,15 @@ const abrirResumen = () => {
 
 // Regresar al carrito para editar el pedido
 const volverAlCarrito = () => {
-    mostrarResumen.value = false;
-    mostrarCarrito.value = true;
+    if (
+        window.history.state?.dcastaEmpanadas &&
+        window.history.state.vista === 'resumen'
+    ) {
+        window.history.back();
+    } else {
+        mostrarResumen.value = false;
+        mostrarCarrito.value = true;
+    }
 };
 
 // Formatear precios en pesos colombianos
@@ -331,8 +470,24 @@ const cargarCatalogo = async () => {
 };
 
 onMounted(() => {
+    window.history.replaceState(
+        {
+            dcastaEmpanadas: true,
+            vista: 'catalogo'
+        },
+        '',
+        window.location.href
+    );
+
+    window.addEventListener('popstate', controlarHistorial);
+
     cargarCatalogo();
 });
+
+onBeforeUnmount(() => {
+    window.removeEventListener('popstate', controlarHistorial);
+});
+
 </script>
 
 
@@ -343,54 +498,78 @@ onMounted(() => {
         <header class="encabezado">
             <div class="contenedor encabezado-contenido">
                 <a href="#" class="marca">
-                    <div class="marca-logo">D'C</div>
+                    <img
+                        class="marca-logo"
+                        src="/imagenes/Dcasta.jpeg"
+                        alt="Logo de D'Casta Empanadas"
+                    >
                     <div class="marca-texto">
                         <strong>D'CASTA</strong>
                         <span>EMPANADAS</span>
                     </div>
                 </a>
 
-                <p class="encabezado-eslogan">
-                    El sabor de lo hecho en casa
-                </p>
+                <button class="boton-carrito" @click="alternarCarrito">
+                    <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        width="20"
+                        height="20"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                    >
+                        <circle cx="9" cy="21" r="1"/>
+                        <circle cx="20" cy="21" r="1"/>
+                        <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>
+                    </svg>
 
-                <button
-                    class="boton-carrito"
-                    @click="mostrarCarrito = !mostrarCarrito"
-                >
                     <span>Mi carrito</span>
-                    <span class="contador-carrito">
+
+                    <span
+                        v-if="cantidadProductosCarrito > 0"
+                        class="contador-carrito"
+                    >
                         {{ cantidadProductosCarrito }}
                     </span>
                 </button>
             </div>
         </header>
 
-        <!-- Mensaje de respuesta del carrito -->
-        <div
-            v-if="mensajeCarrito"
-            class="mensaje-carrito"
-            :class="tipoMensajeCarrito"
-        >
-            {{ mensajeCarrito }}
+        <!-- Notificaciones flotantes -->
+        <div class="contenedor-notificaciones">
+            <div
+                v-for="notificacion in notificaciones"
+                :key="notificacion.id"
+                class="mensaje-carrito"
+                :class="notificacion.tipo"
+            >
+                <span>{{ notificacion.mensaje }}</span>
+        
+                <button
+                    class="cerrar-notificacion"
+                    @click="quitarNotificacion(notificacion.id)"
+                    aria-label="Cerrar notificación"
+                >
+                    &times;
+                </button>
+            </div>
         </div>
 
         <!-- Carrito de compras -->
-<section v-if="mostrarCarrito" class="seccion-carrito">
+        <section v-if="mostrarCarrito" class="seccion-carrito">
 
-    <div class="carrito-encabezado">
-        <div>
-            <h2>Mi carrito</h2>
-            <p>Productos que deseas incluir en tu pedido.</p>
-        </div>
+            <div class="carrito-encabezado">
+    <span class="subtitulo">TUS PRODUCTOS</span>
 
-        <button
-            class="boton-cerrar-carrito"
-            @click="mostrarCarrito = false"
-        >
-            Cerrar
-        </button>
-    </div>
+    <h2>Mi carrito</h2>
+
+    <p>
+        Revisa tus empanadas y ajusta las cantidades antes de continuar.
+    </p>
+</div>
 
     <!-- Carrito vacío -->
     <div v-if="carrito.length === 0" class="carrito-vacio">
@@ -422,13 +601,13 @@ onMounted(() => {
             <div class="carrito-producto-informacion">
                 <h3>{{ producto.nombre }}</h3>
 
-                <p>
-                    Precio unitario:
-                    {{ formatearPrecio(producto.precio) }}
+                <p class="carrito-precio">
+                    {{ formatearPrecio(producto.precio) }} por paquete
                 </p>
 
                 <p class="carrito-presentacion">
-                    Presentación: {{ producto.presentacion }}
+                    {{ producto.cantidad }} {{ producto.cantidad === 1 ? 'paquete' : 'paquetes' }}
+                    ({{ producto.cantidad * 10 }} empanadas)
                 </p>
 
                 <div class="control-cantidad">
@@ -450,36 +629,49 @@ onMounted(() => {
                     </button>
                 </div>
 
-                <p class="carrito-subtotal">
-                    Subtotal:
-                    {{ formatearPrecio(calcularSubtotal(producto)) }}
-                </p>
+                <div class="carrito-subtotal-acciones">
+                    <p class="carrito-subtotal">
+                        Subtotal:
+                        {{ formatearPrecio(calcularSubtotal(producto)) }}
+                    </p>
 
-                <button
-                    type="button"
-                    class="boton-eliminar-producto"
-                    @click="eliminarDelCarrito(producto.id_producto)"
-                >
-                    Eliminar
-                </button>
+                    <button
+                        type="button"
+                        class="boton-eliminar-producto"
+                        @click="eliminarDelCarrito(producto.id_producto)"
+                    >
+                        Eliminar
+                    </button>
+                </div>
             </div>
         </article>
 
     </div>
 
-    <!-- Total -->
-    <div v-if="carrito.length > 0" class="carrito-total">
-        <span>Total del pedido:</span>
-        <strong>{{ formatearPrecio(totalPedido) }}</strong>
-    </div>
+
+
+<!-- Acciones del carrito -->
+<div class="carrito-acciones">
+
+    <button
+        type="button"
+        class="boton-seguir-comprando"
+        @click="alternarCarrito"
+    >
+        Seguir comprando
+    </button>
 
     <button
         v-if="carrito.length > 0"
+        type="button"
         class="boton-ver-resumen"
         @click="abrirResumen"
     >
         Continuar con el resumen
     </button>
+
+</div>
+
 
 </section>
 
@@ -512,22 +704,17 @@ onMounted(() => {
                 :key="producto.id_producto"
                 class="resumen-producto"
             >
-                <div>
-                    <h3>{{ producto.nombre }}</h3>
+                
+<div>
+    <h3>{{ producto.nombre }}</h3>
 
-                    <p>
-                        Presentación: {{ producto.presentacion }}
-                    </p>
+    <p>
+        {{ producto.cantidad }}
+        {{ producto.cantidad === 1 ? 'paquete' : 'paquetes' }}
+        ({{ producto.cantidad * 10 }} empanadas)
+    </p>
+</div>
 
-                    <p>
-                        Cantidad: {{ producto.cantidad }}
-                    </p>
-
-                    <p>
-                        Precio unitario:
-                        {{ formatearPrecio(producto.precio) }}
-                    </p>
-                </div>
 
                 <strong>
                     {{ formatearPrecio(calcularSubtotal(producto)) }}
@@ -547,25 +734,46 @@ onMounted(() => {
 
             <h3>Datos de contacto</h3>
 
-            <div class="campo-resumen">
-                <label for="nombreCliente">Nombre completo</label>
-                <input
-                    id="nombreCliente"
-                    v-model.trim="datosCliente.nombre"
-                    type="text"
-                    placeholder="Ingresa tu nombre"
-                >
-            </div>
+            
+<div class="campo-resumen">
+    <label for="nombreCliente">Nombre completo</label>
 
-            <div class="campo-resumen">
-                <label for="telefonoCliente">Número telefónico</label>
-                <input
-                    id="telefonoCliente"
-                    v-model.trim="datosCliente.telefono"
-                    type="tel"
-                    placeholder="Ingresa tu teléfono"
-                >
-            </div>
+    <input
+        id="nombreCliente"
+        v-model.trim="datosCliente.nombre"
+        type="text"
+        placeholder="Ingresa tu nombre"
+        :class="{ 'campo-error': erroresCliente.nombre }"
+        :aria-describedby="erroresCliente.nombre ? 'errorNombre' : undefined"
+        autocomplete="name"
+    >
+
+    <small v-if="erroresCliente.nombre" id="errorNombre" class="mensaje-error">
+        {{ erroresCliente.nombre }}
+    </small>
+</div>
+
+
+            
+<div class="campo-resumen">
+    <label for="telefonoCliente">Número telefónico</label>
+
+    <input
+        id="telefonoCliente"
+        v-model.trim="datosCliente.telefono"
+        type="tel"
+        inputmode="numeric"
+        placeholder="Ej. 3001234567"
+        :class="{ 'campo-error': erroresCliente.telefono }"
+        :aria-describedby="erroresCliente.telefono ? 'errorTelefono' : undefined"
+        autocomplete="tel"
+    >
+
+    <small v-if="erroresCliente.telefono" id="errorTelefono" class="mensaje-error">
+        {{ erroresCliente.telefono }}
+    </small>
+</div>
+
 
             <div class="campo-resumen">
                 <label for="direccionCliente">
@@ -581,122 +789,163 @@ onMounted(() => {
 
         </div>
 
-        <!-- Acciones -->
-        <div class="resumen-acciones">
-
-            <button
-                type="button"
-                class="boton-volver-carrito"
-                @click="volverAlCarrito"
-            >
-                Regresar y editar pedido
-            </button>
-
-            <button
-    type="button"
-    class="boton-continuar-pedido"
-    @click="generarVistaPreviaMensaje"
->
-    Generar mensaje del pedido
-</button>
-
-        </div>
-        <!-- Vista previa del mensaje - US-14 -->
-<div v-if="mostrarVistaPreviaMensaje" class="vista-previa-mensaje">
-
-    <h3>Vista previa del mensaje</h3>
+        
+<!-- Vista previa del mensaje -->
+<details class="vista-previa-mensaje">
+    <summary>Ver el mensaje que se enviará</summary>
 
     <pre>{{ mensajePedido }}</pre>
 
     <button
+        type="button"
+        class="boton-volver-carrito"
+        @click="copiarMensajePedido"
+    >
+        Copiar mensaje
+    </button>
+</details>
+
+<!-- Acciones del pedido -->
+<div class="resumen-acciones">
+
+    <button
+        type="button"
+        class="boton-volver-carrito"
+        @click="volverAlCarrito"
+    >
+        Regresar y editar pedido
+    </button>
+
+    
+<button
     type="button"
-    class="boton-continuar-pedido"
+    class="boton-whatsapp"
     @click="abrirWhatsApp"
 >
+    <svg
+        xmlns="http://www.w3.org/2000/svg"
+        width="21"
+        height="21"
+        viewBox="0 0 24 24"
+        fill="currentColor"
+        aria-hidden="true"
+    >
+        <path d="M20.52 3.48A11.87 11.87 0 0 0 12.05 0C5.5 0 .16 5.33.16 11.9c0 2.1.55 4.15 1.6 5.95L0 24l6.32-1.65a11.9 11.9 0 0 0 5.72 1.46h.01c6.56 0 11.9-5.34 11.9-11.9 0-3.18-1.24-6.17-3.43-8.43ZM12.05 21.8a9.9 9.9 0 0 1-5.05-1.38l-.36-.21-3.75.98 1-3.65-.24-.38a9.86 9.86 0 0 1-1.52-5.26c0-5.47 4.45-9.92 9.93-9.92a9.86 9.86 0 0 1 7.02 2.91 9.87 9.87 0 0 1 2.9 7.02c0 5.47-4.45 9.89-9.93 9.89Zm5.45-7.42c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.4-1.47-.89-.79-1.49-1.76-1.66-2.06-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.08-.15-.67-1.62-.92-2.22-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.8.37-.27.3-1.04 1.02-1.04 2.49s1.07 2.89 1.22 3.09c.15.2 2.1 3.2 5.09 4.49.71.3 1.27.49 1.7.63.71.23 1.36.2 1.87.12.57-.09 1.76-.72 2.01-1.42.25-.7.25-1.3.17-1.42-.07-.12-.27-.2-.57-.35Z"/>
+    </svg>
     Enviar pedido por WhatsApp
 </button>
 
-<button
-    type="button"
-    class="boton-volver-carrito"
-    @click="copiarMensajePedido"
->
-    Copiar mensaje
-</button>
 
 </div>
+
 
     </template>
 
 </section>
 
-        <main class="contenedor">
+        <main
+            v-if="!mostrarCarrito && !mostrarResumen"
+            class="contenedor"
+        >
 
             <!-- Detalle del producto -->
-            <section v-if="productoSeleccionadoId" class="seccion-detalle">
+            
+<!-- Detalle del producto -->
+<section v-if="productoSeleccionadoId" class="seccion-detalle">
 
-                <button class="boton-volver" @click="cerrarDetalle">
-                    Volver al catálogo
-                </button>
+    <button class="boton-volver" @click="cerrarDetalle">
+        Volver al catálogo
+    </button>
 
-                <div v-if="cargandoDetalle" class="estado">
-                    <div class="cargando-circulo"></div>
-                    <h3>Cargando información del producto...</h3>
-                </div>
+    <div v-if="cargandoDetalle" class="estado">
+        <div class="cargando-circulo"></div>
+        <h3>Cargando información del producto...</h3>
+    </div>
 
-                <div v-else-if="errorDetalle" class="estado">
-                    <h3>No pudimos cargar el producto</h3>
-                    <p>Ocurrió un problema al consultar su información.</p>
+    <div v-else-if="errorDetalle" class="estado">
+        <h3>No pudimos cargar el producto</h3>
+        <p>Ocurrió un problema al consultar su información.</p>
+        <button
+            class="boton-reintentar"
+            @click="verDetalleProducto(productoSeleccionadoId)"
+        >
+            Intentar nuevamente
+        </button>
+    </div>
+
+    <div v-else class="detalle-producto">
+
+        <div class="detalle-imagen">
+            <img
+                v-if="productoSeleccionado.imagen_url"
+                :src="productoSeleccionado.imagen_url"
+                :alt="productoSeleccionado.nombre"
+            >
+
+            <div v-else class="imagen-placeholder">
+                <span>D'CASTA</span>
+                <small>EMPANADAS ARTESANALES</small>
+            </div>
+        </div>
+
+        <div class="detalle-informacion">
+            <span class="subtitulo">
+                {{ productoSeleccionado.categoria }}
+            </span>
+
+            <h1>{{ productoSeleccionado.nombre }}</h1>
+
+            <p class="detalle-descripcion">
+                {{ productoSeleccionado.descripcion }}
+            </p>
+
+            <div class="detalle-precio">
+                {{ formatearPrecio(productoSeleccionado.precio) }}
+            </div>
+
+            <div class="detalle-dato">
+                <strong>Presentación</strong>
+                <p>{{ productoSeleccionado.presentacion || 'No especificada' }}</p>
+            </div>
+
+            <div class="detalle-dato">
+                <strong>Ingredientes</strong>
+                <p>{{ productoSeleccionado.ingredientes || 'Información no disponible' }}</p>
+            </div>
+
+            <div class="detalle-compra">
+                <div class="selector-cantidad">
                     <button
-                        class="boton-reintentar"
-                        @click="verDetalleProducto(productoSeleccionadoId)"
+                        type="button"
+                        @click="cantidadDetalle = Math.max(1, cantidadDetalle - 1)"
+                        :disabled="cantidadDetalle <= 1"
+                        aria-label="Disminuir cantidad"
                     >
-                        Intentar nuevamente
+                        −
+                    </button>
+
+                    <span>{{ cantidadDetalle }}</span>
+
+                    <button
+                        type="button"
+                        @click="cantidadDetalle++"
+                        aria-label="Aumentar cantidad"
+                    >
+                        +
                     </button>
                 </div>
 
-                <div v-else class="detalle-producto">
+                <button
+                    class="boton-agregar-detalle"
+                    @click="agregarAlCarrito(productoSeleccionado, cantidadDetalle)"
+                >
+                    Agregar al carrito
+                </button>
+            </div>
+        </div>
+    </div>
+</section>
 
-                    <div class="detalle-imagen">
-                        <img
-                            v-if="productoSeleccionado.imagen_url"
-                            :src="productoSeleccionado.imagen_url"
-                            :alt="productoSeleccionado.nombre"
-                        >
-
-                        <div v-else class="imagen-placeholder">
-                            <span>D'CASTA</span>
-                            <small>EMPANADAS ARTESANALES</small>
-                        </div>
-                    </div>
-
-                    <div class="detalle-informacion">
-                        <span class="subtitulo">
-                            {{ productoSeleccionado.categoria }}
-                        </span>
-
-                        <h1>{{ productoSeleccionado.nombre }}</h1>
-
-                        <p class="detalle-descripcion">
-                            {{ productoSeleccionado.descripcion }}
-                        </p>
-
-                        <div class="detalle-precio">
-                            {{ formatearPrecio(productoSeleccionado.precio) }}
-                        </div>
-
-                        <div class="detalle-dato">
-                            <strong>Presentación</strong>
-                            <p>{{ productoSeleccionado.presentacion || 'No especificada' }}</p>
-                        </div>
-
-                        <div class="detalle-dato">
-                            <strong>Ingredientes</strong>
-                            <p>{{ productoSeleccionado.ingredientes || 'Información no disponible' }}</p>
-                        </div>
-                    </div>
-                </div>
-            </section>
 
             <!-- Catálogo original -->
             <template v-else>
@@ -724,48 +973,38 @@ onMounted(() => {
                     </div>
 
                     <div class="portada-decoracion">
-                        <span>D'CASTA</span>
-                        <p>Un sabor para compartir</p>
-                    </div>
+    <img
+        src="/imagenes/EmpanadasHero.jpeg"
+        alt="Empanadas artesanales D'Casta"
+    >
+</div>
                 </section>
 
                 <!-- Productos -->
                 <section class="seccion-catalogo" id="productos">
 
-                    <div class="titulo-seccion">
-                        <div>
-                            <span class="subtitulo">NUESTROS PRODUCTOS</span>
-                            <h2>Explora nuestro catálogo</h2>
-                            <p>Encuentra el sabor perfecto para ti.</p>
-                        </div>
-                    </div>
+                    <!-- Título y filtros -->
+<div class="catalogo-barra">
 
-                    <!-- Buscador -->
-                    <div class="buscador">
-                        <span class="buscador-icono">⌕</span>
-                        <input
-                            v-model="busqueda"
-                            type="text"
-                            placeholder="Buscar una empanada..."
-                        >
-                    </div>
+    <h2>Explora nuestro catálogo</h2>
 
-                    <!-- Categorías -->
-                    <div class="categorias">
-                        <button
-                            v-for="categoria in categorias"
-                            :key="categoria"
-                            :class="[
-                                'categoria-boton',
-                                {
-                                    activa: categoriaSeleccionada === categoria
-                                }
-                            ]"
-                            @click="categoriaSeleccionada = categoria"
-                        >
-                            {{ categoria }}
-                        </button>
-                    </div>
+    <div class="categorias">
+        <button
+            v-for="categoria in categorias"
+            :key="categoria"
+            :class="[
+                'categoria-boton',
+                {
+                    activa: categoriaSeleccionada === categoria
+                }
+            ]"
+            @click="categoriaSeleccionada = categoria"
+        >
+            {{ categoria }}
+        </button>
+    </div>
+
+</div>
 
                     <!-- Cargando -->
                     <div v-if="cargando" class="estado">
@@ -848,7 +1087,7 @@ onMounted(() => {
                                 </div>
 
                                 <button
-                                    class="boton-agregar-carrito"
+                                    class="boton-continuar-carrito"
                                     :disabled="!producto.disponible"
                                     @click.stop="agregarAlCarrito(producto)"
                                 >
@@ -878,14 +1117,33 @@ onMounted(() => {
 
 <style scoped>
 
-/* Mensajes del carrito */
+/* Contenedor de notificaciones */
+.contenedor-notificaciones {
+    position: fixed;
+    right: 25px;
+    bottom: 25px;
+    z-index: 2000;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    width: min(400px, calc(100vw - 40px));
+    pointer-events: none;
+}
+
+/* Notificación */
 .mensaje-carrito {
-    width: min(1160px, 90%);
-    margin: 15px auto;
-    padding: 14px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 15px;
+    width: 100%;
+    padding: 16px 18px;
     border-radius: 12px;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 600;
+    box-shadow: 0 5px 20px rgba(0, 0, 0, 0.15);
+    animation: aparecer-notificacion 0.3s ease;
+    pointer-events: auto;
 }
 
 .mensaje-carrito.exito {
@@ -900,19 +1158,71 @@ onMounted(() => {
     border: 1px solid #edc5c0;
 }
 
-.pagina-catalogo {
-    min-height: 100vh;
+/* Botón cerrar */
+.cerrar-notificacion {
+    flex-shrink: 0;
+    border: none;
+    background: transparent;
+    color: inherit;
+    font-size: 23px;
+    font-weight: 400;
+    cursor: pointer;
+    line-height: 1;
+    opacity: 0.7;
 }
 
+.cerrar-notificacion:hover {
+    opacity: 1;
+}
+
+@keyframes aparecer-notificacion {
+    from {
+        opacity: 0;
+        transform: translateY(15px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes aparecer-notificacion {
+    from {
+        opacity: 0;
+        transform: translateY(15px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.pagina-catalogo {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+
+.pagina-catalogo:has(.seccion-carrito) .seccion-carrito {
+    margin-top: max(30px, auto);
+    margin-bottom: max(30px, auto);
+}
+
+
 .contenedor {
-    width: min(1160px, 90%);
+    width: min(1400px, 94%);
     margin: 0 auto;
+    box-sizing: border-box;
 }
 
 /* Encabezado */
 .encabezado {
+    position: sticky;
+    top: 0;
+    z-index: 1000;
     background: var(--blanco);
     border-bottom: 1px solid var(--borde);
+    box-shadow: 0 3px 10px rgba(113, 61, 37, 0.06);
 }
 
 .encabezado-contenido {
@@ -931,13 +1241,9 @@ onMounted(() => {
 .marca-logo {
     width: 46px;
     height: 46px;
-    display: grid;
-    place-items: center;
-    background: var(--marca);
-    color: var(--blanco);
+    object-fit: contain;
     border-radius: 13px;
-    font-weight: 800;
-    font-size: 17px;
+    flex-shrink: 0;
 }
 
 .marca-texto {
@@ -960,14 +1266,14 @@ onMounted(() => {
 .encabezado-eslogan {
     margin: 0;
     color: var(--texto-secundario);
-    font-size: 13px;
+    font-size: 14px;
 }
 
 /* Portada */
 .portada {
-    margin-top: 32px;
-    min-height: 300px;
-    padding: 45px 55px;
+    margin-top: 24px;
+    min-height: 220px;
+    padding: 30px 45px;
     border-radius: 22px;
     background: var(--marca);
     color: var(--blanco);
@@ -1027,37 +1333,29 @@ onMounted(() => {
 }
 
 .portada-decoracion {
-    width: 210px;
-    height: 210px;
+    width: 300px;
+    height: 300px;
     flex-shrink: 0;
-    border: 1px solid rgba(255,255,255,0.35);
-    border-radius: 50%;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    transform: rotate(-10deg);
-    color: #f4c8a8;
+    border-radius: 18px;
+    overflow: hidden;
 }
 
-.portada-decoracion span {
-    font-size: 29px;
-    font-weight: 800;
-    letter-spacing: 3px;
-}
-
-.portada-decoracion p {
-    font-size: 10px;
-    margin: 8px 0 0;
+.portada-decoracion img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
 }
 
 /* Catálogo */
 .seccion-catalogo {
-    padding: 65px 0 75px;
+    padding: 35px 0 75px;
 }
 
 .subtitulo {
     color: var(--marca);
+    font-size: 13px;
+    font-weight: 700;
 }
 
 .titulo-seccion h2 {
@@ -1070,10 +1368,26 @@ onMounted(() => {
     font-size: 14px;
 }
 
+.catalogo-barra {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    width: 100%;
+}
+
+.catalogo-barra h2 {
+    margin: 0;
+}
+
+.catalogo-barra .categorias {
+    margin: 0;
+}
+
 .buscador {
     margin-top: 28px;
     max-width: 550px;
-    height: 49px;
+    height: 50px;
     padding: 0 16px;
     display: flex;
     align-items: center;
@@ -1081,46 +1395,61 @@ onMounted(() => {
     background: var(--blanco);
     border: 1px solid var(--borde);
     border-radius: 13px;
+    transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.buscador:focus-within {
+    border-color: var(--marca);
+    box-shadow: 0 0 0 3px rgba(113, 61, 37, 0.12);
 }
 
 .buscador-icono {
     font-size: 25px;
-    color: var(--texto-secundario);
+    color: var(--marca);
+    flex-shrink: 0;
 }
 
 .buscador input {
     width: 100%;
+    height: 100%;
     border: none;
     outline: none;
     background: transparent;
     color: var(--texto);
-    font-size: 13px;
+    font-size: 14px;
 }
 
 .buscador input::placeholder {
-    color: #a9998d;
+    color: var(--texto-secundario);
+    opacity: 1;
 }
 
 /* Categorías */
 .categorias {
     display: flex;
     flex-wrap: wrap;
-    gap: 10px;
+    gap: 12px;
     margin: 22px 0 30px;
 }
 
 .categoria-boton {
-    padding: 10px 19px;
+    padding: 11px 20px;
     border: 1px solid var(--borde);
     border-radius: 30px;
     background: var(--blanco);
     color: var(--texto-secundario);
-    font-size: 12px;
+    font-size: 14px;
     font-weight: 600;
+    cursor: pointer;
     transition: 0.2s;
 }
 
-.categoria-boton:hover,
+.categoria-boton:hover {
+    border-color: var(--marca);
+    color: var(--marca);
+    background: var(--beige);
+}
+
 .categoria-boton.activa {
     background: var(--marca);
     border-color: var(--marca);
@@ -1129,12 +1458,23 @@ onMounted(() => {
 
 /* Tarjetas */
 .productos-grid {
+    margin-top: 30px;
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 22px;
 }
 
 .producto-card {
+    width: 100%;
+}
+
+.productos-grid {
+    justify-items: start;
+}
+
+.producto-card {
+    display: flex;
+    flex-direction: column;
     overflow: hidden;
     background: var(--blanco);
     border: 1px solid var(--borde);
@@ -1191,11 +1531,14 @@ onMounted(() => {
     border-radius: 20px;
     background: var(--blanco);
     color: var(--marca);
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 700;
 }
 
 .producto-informacion {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
     padding: 17px;
 }
 
@@ -1209,20 +1552,23 @@ onMounted(() => {
     min-height: 36px;
     margin-bottom: 15px;
     color: var(--texto-secundario);
-    font-size: 12px;
+    font-size: 14px;
     line-height: 1.5;
 }
 
 .producto-precio {
+    margin-top: auto;
+    padding-top: 15px;
     color: var(--marca);
     font-size: 17px;
     font-weight: 800;
 }
 
-
 /* Detalle del producto */
 .seccion-detalle {
+    min-height: calc(100vh - 82px - 147px);
     padding: 45px 0 75px;
+    box-sizing: border-box;
 }
 
 .boton-volver {
@@ -1254,16 +1600,19 @@ onMounted(() => {
 }
 
 .detalle-imagen {
-    aspect-ratio: 4 / 3;
+    width: 500px;
+    height: 500px;
+    flex-shrink: 0;
     overflow: hidden;
-    border-radius: 17px;
+    border-radius: 12px;
     background: var(--beige);
 }
 
 .detalle-imagen img {
     width: 100%;
     height: 100%;
-    object-fit: cover;
+    object-fit: contain;
+    display: block;
 }
 
 .detalle-informacion h1 {
@@ -1285,6 +1634,77 @@ onMounted(() => {
     font-weight: 800;
 }
 
+/* Acciones de compra del detalle */
+.detalle-compra {
+    display: flex;
+    align-items: stretch;
+    gap: 14px;
+    margin-top: 22px;
+}
+
+.selector-cantidad {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-width: 125px;
+    height: 48px;
+    padding: 4px;
+    background: var(--blanco);
+    border: 1px solid var(--borde);
+    border-radius: 12px;
+}
+
+.selector-cantidad button {
+    width: 38px;
+    height: 38px;
+    border: none;
+    border-radius: 9px;
+    background: var(--beige);
+    color: var(--marca);
+    font-size: 21px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.2s, color 0.2s;
+}
+
+.selector-cantidad button:hover:not(:disabled) {
+    background: var(--marca);
+    color: var(--blanco);
+}
+
+.selector-cantidad button:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.selector-cantidad span {
+    min-width: 25px;
+    color: var(--marca);
+    font-size: 16px;
+    font-weight: 800;
+    text-align: center;
+}
+
+.boton-agregar-detalle {
+    flex: 1;
+    min-height: 48px;
+    padding: 12px 22px;
+    border: none;
+    border-radius: 12px;
+    background: var(--marca);
+    color: var(--blanco);
+    font-size: 14px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: background 0.2s, transform 0.2s, box-shadow 0.2s;
+}
+
+.boton-agregar-detalle:hover {
+    background: var(--terracota);
+    transform: translateY(-2px);
+    box-shadow: var(--sombra);
+}
+
 .detalle-dato {
     padding: 16px 0;
     border-top: 1px solid var(--borde);
@@ -1301,23 +1721,335 @@ onMounted(() => {
     line-height: 1.6;
 }
 
+
 /* Carrito de compras */
 .seccion-carrito {
-    width: min(1160px, 90%);
+    width: min(1100px, 92%);
     margin: 30px auto;
-    padding: 28px;
+    padding: 25px;
     background: var(--blanco);
     border: 1px solid var(--borde);
-    border-radius: 22px;
+    border-radius: 20px;
     box-shadow: var(--sombra);
+    box-sizing: border-box;
 }
 
 .carrito-encabezado {
     display: flex;
+    flex-direction: column;
+    gap: 0;
+    margin-bottom: 30px;
+    padding: 22px 26px;
+    background: var(--marca);
+    border-radius: 14px;
+    box-shadow: var(--sombra);
+}
+
+.carrito-encabezado .subtitulo {
+    color: var(--amarillo);
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 1.5px;
+}
+
+.carrito-encabezado h2 {
+    margin-top: 5px !important;
+    margin-bottom: 2px;
+    color: var(--blanco);
+    font-size: 25px;
+    font-weight: 800;
+}
+
+.carrito-encabezado p {
+    margin: 0;
+    color: var(--blanco);
+    font-size: 13px;
+    opacity: 0.9;
+}
+
+/* Acciones del carrito */
+.carrito-acciones {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 15px;
+    margin-top: 20px;
+}
+
+.carrito-acciones button {
+    flex: 1;
+    min-height: 48px;
+}
+
+/* Botón seguir comprando */
+.boton-seguir-comprando {
+    padding: 15px 22px;
+    border: 1px solid var(--marca);
+    border-radius: 12px;
+    background: transparent;
+    color: var(--marca);
+    font-size: 14px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+.boton-seguir-comprando:hover {
+    background: var(--beige);
+}
+
+/* Carrito vacío */
+.carrito-vacio {
+    padding: 45px 15px;
+    text-align: center;
+    background: var(--fondo);
+    border-radius: 15px;
+}
+
+.carrito-vacio h3 {
+    margin-bottom: 8px;
+    color: var(--texto);
+}
+
+.carrito-vacio p {
+    color: var(--texto-secundario);
+    font-size: 14px;
+}
+
+/* Lista de productos */
+.carrito-productos {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.carrito-producto {
+    display: flex;
+    align-items: center;
+    gap: 22px;
+    padding: 18px;
+    border: 1px solid var(--borde);
+    border-radius: 15px;
+    background: #FFFDF8;
+    transition: 0.2s;
+}
+
+.carrito-producto:hover {
+    border-color: var(--terracota);
+}
+
+.carrito-producto-imagen {
+    width: 170px;
+    height: 170px;
+    flex-shrink: 0;
+    overflow: hidden;
+    border-radius: 12px;
+    background: var(--beige);
+}
+
+.carrito-producto-imagen img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.carrito-producto-informacion {
+    flex: 1;
+    min-width: 0;
+}
+
+.carrito-producto-informacion h3 {
+    margin: 0 0 10px;
+    color: var(--texto);
+    font-size: 18px;
+}
+
+.carrito-producto-informacion p {
+    margin: 0 0 7px;
+    color: var(--texto-secundario);
+    font-size: 14px;
+    font-weight: 500;
+}
+
+.carrito-producto-informacion .carrito-presentacion {
+    color: var(--texto-secundario);
+}
+
+.carrito-producto-informacion .carrito-subtotal {
+    margin-top: 10px;
+    color: var(--marca);
+    font-size: 15px;
+    font-weight: 800;
+}
+
+/* Cantidades */
+.control-cantidad {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    margin: 12px 0;
+}
+
+.control-cantidad button {
+    width: 32px;
+    height: 32px;
+    border: none;
+    border-radius: 8px;
+    background: var(--marca);
+    color: white;
+    font-size: 19px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.control-cantidad button:hover {
+    background: var(--terracota);
+}
+
+.control-cantidad button:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.control-cantidad span {
+    color: var(--texto);
+    font-size: 15px;
+    font-weight: 800;
+}
+
+/* Eliminar producto */
+.boton-eliminar-producto {
+    padding: 7px 13px;
+    border: 1px solid #a93226;
+    border-radius: 8px;
+    background: transparent;
+    color: #a93226;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.2s, color 0.2s;
+    transform: translateY(-2px);
+}
+
+.boton-eliminar-producto:hover {
+    background: #a93226;
+    color: var(--blanco);
+}
+
+/* Resumen del carrito */
+.carrito-total {
+    display: flex;
     justify-content: space-between;
     align-items: center;
     gap: 20px;
-    margin-bottom: 25px;
+    margin-top: 25px;
+    padding: 20px 24px;
+    border-radius: 12px;
+    background: var(--beige);
+    color: var(--texto);
+}
+
+.carrito-total-empanadas,
+.carrito-total-precio {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 7px;
+    margin: 0;
+    min-height: 48px;
+}
+
+.carrito-total-empanadas {
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.carrito-total-empanadas strong {
+    font-size: 19px;
+    font-weight: 800;
+}
+
+.carrito-total-precio {
+    text-align: right;
+}
+
+.carrito-total-precio span {
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.carrito-total-precio strong {
+    font-size: 21px;
+    font-weight: 800;
+}
+
+.carrito-total strong {
+    color: var(--marca);
+    font-size: 23px;
+}
+
+/* Botón continuar */
+.boton-ver-resumen {
+    padding: 15px 22px;
+    border: none;
+    border-radius: 12px;
+    background: var(--marca);
+    color: var(--blanco);
+    font-weight: 800;
+    font-size: 14px;
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+.boton-ver-resumen:hover {
+    background: var(--terracota);
+}
+
+/* Adaptación para celulares */
+@media (max-width: 600px) {
+    .seccion-carrito {
+        width: 94%;
+        padding: 14px;
+        margin: 20px auto;
+    }
+
+    .carrito-encabezado {
+        padding: 18px;
+        align-items: flex-start;
+    }
+
+    .carrito-encabezado h2 {
+        font-size: 22px;
+    }
+
+    .boton-cerrar-carrito {
+        padding: 9px 12px;
+        font-size: 12px;
+    }
+
+    .carrito-producto {
+        align-items: flex-start;
+        gap: 12px;
+        padding: 12px;
+    }
+
+    .carrito-producto-imagen {
+        width: 90px;
+        height: 85px;
+    }
+
+    .carrito-producto-informacion h3 {
+        font-size: 15px;
+    }
+
+    .carrito-total {
+        padding: 16px;
+        font-size: 14px;
+    }
+
+    .carrito-total strong {
+        font-size: 19px;
+    }
 }
 
 .carrito-encabezado h2 {
@@ -1348,13 +2080,6 @@ onMounted(() => {
     color: white;
 }
 
-.carrito-vacio {
-    padding: 35px 15px;
-    text-align: center;
-    background: var(--fondo);
-    border-radius: 15px;
-}
-
 .carrito-vacio h3 {
     margin-bottom: 8px;
     color: var(--texto);
@@ -1365,47 +2090,10 @@ onMounted(() => {
     font-size: 14px;
 }
 
-.carrito-productos {
-    display: flex;
-    flex-direction: column;
-    gap: 15px;
-}
-
-.carrito-producto {
-    display: flex;
-    align-items: center;
-    gap: 20px;
-    padding: 15px;
-    border: 1px solid var(--borde);
-    border-radius: 16px;
-    background: var(--fondo);
-}
-
-.carrito-producto-imagen {
-    width: 115px;
-    height: 90px;
-    flex-shrink: 0;
-    overflow: hidden;
-    border-radius: 12px;
-    background: var(--beige);
-}
-
 .carrito-producto-imagen img {
     width: 100%;
     height: 100%;
     object-fit: cover;
-}
-
-.carrito-producto-informacion h3 {
-    margin: 0 0 8px;
-    color: var(--texto);
-    font-size: 16px;
-}
-
-.carrito-producto-informacion p {
-    margin: 0 0 7px;
-    color: var(--marca);
-    font-weight: 800;
 }
 
 .carrito-producto-informacion span {
@@ -1484,26 +2172,35 @@ onMounted(() => {
 
 /* Pie de página */
 .pie-pagina {
-    padding: 35px 0;
+    margin-top: auto;
+    padding: 42px 0 30px;
     background: #2e1c12;
     color: var(--blanco);
     text-align: center;
 }
 
 .pie-pagina strong {
-    font-size: 15px;
+    display: inline-block;
+    margin-bottom: 5px;
+    color: var(--blanco);
+    font-size: 17px;
+    font-weight: 800;
     letter-spacing: 2px;
 }
 
 .pie-pagina p {
-    margin: 10px 0;
-    color: #d9c6b6;
-    font-size: 12px;
+    margin: 8px 0 18px;
+    color: #FDF7DC;
+    font-size: 13px;
+    line-height: 1.6;
 }
 
 .pie-pagina small {
-    color: #b9a394;
-    font-size: 10px;
+    display: block;
+    padding-top: 15px;
+    border-top: 1px solid rgba(253, 247, 220, 0.18);
+    color: #d9c6b6;
+    font-size: 11px;
 }
 
 /* Adaptación a pantallas */
@@ -1633,68 +2330,78 @@ onMounted(() => {
 }
 
 .carrito-subtotal {
+    margin: 0;
     color: var(--marca);
     font-weight: 800;
 }
 
-.boton-eliminar-producto {
-    border: none;
-    background: transparent;
-    color: #a93226;
-    font-weight: 700;
-    cursor: pointer;
+.carrito-subtotal-acciones {
+    display: flex;
+    align-items: baseline;
+    gap: 15px;
 }
 
-.carrito-total,
+
 .resumen-total {
     display: flex;
     justify-content: space-between;
     align-items: center;
     gap: 15px;
-    padding: 20px 0;
-    margin-top: 20px;
+    margin-top: 0;
+    padding: 20px 5px;
     border-top: 1px solid var(--borde);
-    font-size: 17px;
-}
-
-.carrito-total strong,
-.resumen-total strong {
     color: var(--marca);
-    font-size: 21px;
+    font-size: 15px;
+    font-weight: 700;
 }
 
-.boton-ver-resumen,
-.boton-continuar-pedido {
-    padding: 13px 22px;
-    border: none;
-    border-radius: 12px;
-    background: var(--marca);
-    color: white;
-    font-weight: 700;
-    cursor: pointer;
+.resumen-total strong {
+    font-size: 20px;
+    font-weight: 800;
+    white-space: nowrap;
 }
 
 .seccion-resumen {
     width: min(900px, 90%);
     margin: 30px auto;
-    padding: 30px;
+    padding: 28px;
     background: var(--blanco);
     border: 1px solid var(--borde);
-    border-radius: 22px;
+    border-radius: 20px;
     box-shadow: var(--sombra);
 }
 
+
 .resumen-encabezado {
-    margin-bottom: 25px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    margin-bottom: 30px;
+    padding: 22px 26px;
+    background: var(--marca);
+    border-radius: 14px;
+    box-shadow: var(--sombra);
+}
+
+.resumen-encabezado .subtitulo {
+    color: var(--amarillo);
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 1.5px;
 }
 
 .resumen-encabezado h2 {
-    margin: 10px 0;
-    font-size: 28px;
+    margin: 0;
+    color: var(--blanco);
+    font-size: 25px;
+    font-weight: 800;
 }
 
 .resumen-encabezado p {
-    color: var(--texto-secundario);
+    margin: 0;
+    color: var(--blanco);
+    font-size: 13px;
+    opacity: 0.9;
 }
 
 .resumen-producto {
@@ -1702,31 +2409,39 @@ onMounted(() => {
     justify-content: space-between;
     align-items: center;
     gap: 20px;
-    padding: 18px 0;
+    padding: 16px 5px;
     border-bottom: 1px solid var(--borde);
 }
 
 .resumen-producto h3 {
-    margin-bottom: 8px;
+    margin: 0 0 5px;
+    color: var(--marca);
+    font-size: 15px;
+    font-weight: 700;
 }
 
 .resumen-producto p {
-    margin: 5px 0;
+    margin: 0;
     color: var(--texto-secundario);
     font-size: 13px;
+    line-height: 1.5;
 }
 
 .resumen-producto strong {
     color: var(--marca);
+    font-size: 15px;
+    font-weight: 800;
     white-space: nowrap;
 }
 
+
 .resumen-datos-cliente {
-    margin-top: 30px;
+    margin-top: 10px;
 }
 
 .resumen-datos-cliente h3 {
     margin-bottom: 20px;
+    color: var(--marca);
 }
 
 .campo-resumen {
@@ -1734,29 +2449,55 @@ onMounted(() => {
     flex-direction: column;
     gap: 8px;
     margin-bottom: 17px;
+    max-width: 650px;
 }
 
 .campo-resumen label {
+    color: var(--marca);
     font-size: 13px;
     font-weight: 700;
 }
 
 .campo-resumen input {
     width: 100%;
+    box-sizing: border-box;
     padding: 13px;
     border: 1px solid var(--borde);
     border-radius: 10px;
-    background: var(--fondo);
+    background: var(--blanco);
     color: var(--texto);
+    font-size: 14px;
     outline-color: var(--marca);
+    transition: border-color 0.2s, box-shadow 0.2s;
 }
+
+.campo-resumen input:focus {
+    border-color: var(--marca);
+    box-shadow: 0 0 0 3px rgba(113, 61, 37, 0.12);
+}
+
+/* Evitar colores azules del autocompletado de Chrome */
+.campo-resumen input:-webkit-autofill,
+.campo-resumen input:-webkit-autofill:hover,
+.campo-resumen input:-webkit-autofill:focus {
+    -webkit-text-fill-color: var(--texto);
+    -webkit-box-shadow: 0 0 0 1000px var(--blanco) inset;
+    transition: background-color 9999s ease-in-out 0s;
+}
+
+
 
 .resumen-acciones {
     display: flex;
-    flex-wrap: wrap;
+    align-items: center;
     justify-content: space-between;
-    gap: 12px;
-    margin-top: 30px;
+    gap: 15px;
+    margin-top: 20px;
+}
+
+.resumen-acciones button {
+    flex: 1;
+    min-height: 48px;
 }
 
 .boton-volver-carrito {
@@ -1767,6 +2508,44 @@ onMounted(() => {
     color: var(--marca);
     font-weight: 700;
     cursor: pointer;
+}
+
+/* Botón Agregar al carrito */
+.boton-continuar-carrito {
+    width: 100%;
+    margin-top: 14px;
+    padding: 12px 16px;
+    border: none;
+    border-radius: 10px;
+    background: var(--marca);
+    color: var(--blanco);
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+.boton-continuar-carrito:hover {
+    background: var(--terracota);
+    transform: translateY(-2px);
+}
+
+/* Botón Generar mensaje del pedido */
+.boton-continuar-pedido {
+    padding: 13px 22px;
+    border: none;
+    border-radius: 12px;
+    background: var(--marca);
+    color: var(--blanco);
+    font-size: 14px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+.boton-continuar-pedido:hover {
+    background: var(--terracota);
+    transform: translateY(-2px);
 }
 
 .boton-continuar-pedido:disabled {
@@ -1793,27 +2572,682 @@ onMounted(() => {
     }
 }
 
+
 /* Vista previa del mensaje - US-14 */
 .vista-previa-mensaje {
-    margin-top: 25px;
-    padding: 22px;
+    margin-top: 20px;
+    padding: 18px 22px;
     border: 1px solid var(--borde);
-    border-radius: 15px;
-    background: var(--fondo);
+    border-radius: 14px;
+    background: var(--blanco);
 }
 
-.vista-previa-mensaje h3 {
-    margin-bottom: 15px;
+.vista-previa-mensaje summary {
     color: var(--marca);
+    font-size: 14px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: color 0.2s;
+}
+
+.vista-previa-mensaje summary:hover {
+    color: var(--terracota);
+}
+
+.vista-previa-mensaje[open] summary {
+    margin-bottom: 16px;
 }
 
 .vista-previa-mensaje pre {
+    padding: 16px;
+    border-radius: 10px;
+    background: var(--fondo);
     white-space: pre-wrap;
     overflow-wrap: anywhere;
     font-family: inherit;
-    font-size: 14px;
+    font-size: 13px;
     line-height: 1.7;
     color: var(--texto);
+}
+
+
+/* Corregir visibilidad del encabezado del carrito */
+.seccion-carrito .carrito-encabezado h2 {
+    color: #FFFFFF !important;
+    -webkit-text-fill-color: #FFFFFF;
+}
+
+.seccion-carrito .carrito-encabezado p {
+    color: #FDF7DC !important;
+    -webkit-text-fill-color: #FDF7DC;
+}
+
+
+/* Diseño adaptable para celulares */
+@media (max-width: 640px) {
+
+    /* Encabezado */
+    .encabezado-contenido {
+        gap: 10px;
+        padding: 10px 0;
+        flex-wrap: wrap;
+    }
+
+    .marca {
+        gap: 7px;
+    }
+
+    .marca-logo {
+        width: 40px;
+        height: 40px;
+        font-size: 15px;
+    }
+
+    .marca-texto strong {
+        font-size: 14px;
+    }
+
+    .marca-texto span {
+        font-size: 9px;
+    }
+
+    .encabezado-eslogan {
+        display: none;
+    }
+
+    .boton-carrito {
+        padding: 9px 12px;
+        font-size: 12px;
+    }
+
+    /* Contenido general */
+    .contenedor {
+        width: 92%;
+    }
+
+    /* Portada */
+    .portada {
+        padding: 30px 20px;
+        border-radius: 16px;
+    }
+
+    .portada h1 {
+        font-size: 30px;
+    }
+
+    .portada-contenido p {
+        font-size: 13px;
+    }
+
+    /* Catálogo */
+    .seccion-catalogo {
+        padding: 35px 0 45px;
+    }
+
+    .titulo-seccion h2 {
+        font-size: 23px;
+    }
+
+    .buscador {
+        width: 100%;
+    }
+
+    .categorias {
+        gap: 8px;
+    }
+
+    .categoria-boton {
+        padding: 9px 13px;
+        font-size: 11px;
+    }
+
+    .productos-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+    }
+
+    .producto-informacion {
+        padding: 11px;
+    }
+
+    .producto-informacion h3 {
+        font-size: 13px;
+    }
+
+    .producto-descripcion {
+        font-size: 11px;
+    }
+
+    /* Detalle del producto */
+    .detalle-producto {
+        grid-template-columns: 1fr;
+        gap: 20px;
+        padding: 15px;
+    }
+
+    .detalle-informacion h1 {
+        font-size: 24px;
+    }
+
+    /* Carrito */
+    .seccion-carrito {
+        width: 94%;
+        padding: 13px;
+        margin: 20px auto;
+    }
+
+    .carrito-encabezado {
+        padding: 15px;
+        gap: 10px;
+    }
+
+    .carrito-encabezado h2 {
+        font-size: 20px;
+    }
+
+    .carrito-encabezado p {
+        font-size: 12px;
+    }
+
+    .carrito-producto {
+        align-items: flex-start;
+        gap: 10px;
+        padding: 10px;
+    }
+
+    .carrito-producto-imagen {
+        width: 75px;
+        height: 75px;
+    }
+
+    .carrito-producto-informacion h3 {
+        font-size: 14px;
+    }
+
+    .carrito-producto-informacion p {
+        font-size: 12px;
+    }
+
+    .carrito-total {
+        flex-wrap: wrap;
+        padding: 14px;
+        font-size: 13px;
+    }
+
+    .carrito-total strong {
+        font-size: 18px;
+    }
+
+    .boton-ver-resumen {
+        padding: 13px;
+        font-size: 13px;
+    }
+
+    /* Resumen del pedido */
+    .seccion-resumen {
+        width: 94%;
+        padding: 17px;
+        margin: 20px auto;
+    }
+
+    .resumen-encabezado h2 {
+        font-size: 23px;
+    }
+
+    .resumen-encabezado p {
+        font-size: 13px;
+        line-height: 1.5;
+    }
+
+    .resumen-producto {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 10px;
+        padding: 17px 3px;
+    }
+
+    .resumen-producto h3 {
+        font-size: 15px;
+    }
+
+    .resumen-total {
+        padding: 18px 3px;
+    }
+
+    .resumen-datos-cliente {
+        margin-top: 10px;
+    }
+
+    .campo-resumen input {
+        font-size: 14px;
+    }
+
+    .resumen-acciones {
+        flex-direction: column;
+        gap: 10px;
+        margin-top: 20px;
+    }
+
+    .resumen-acciones button {
+        width: 100%;
+        padding: 13px;
+        font-size: 13px;
+    }
+
+    /* Vista previa del mensaje */
+    .vista-previa-mensaje {
+        padding: 15px;
+    }
+
+    .vista-previa-mensaje pre {
+        font-size: 12px;
+    }
+
+    .vista-previa-mensaje button {
+        width: 100%;
+        margin-top: 10px;
+    }
+
+    /* Pie de página */
+    .pie-pagina {
+        padding: 28px 15px;
+    }
+}
+
+/* Botón del carrito */
+.boton-carrito {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    padding: 12px 18px;
+    border: none;
+    border-radius: 12px;
+    background: var(--marca);
+    color: var(--blanco);
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+.boton-carrito:hover {
+    background: var(--terracota);
+    transform: translateY(-2px);
+}
+
+/* Contador de productos */
+.contador-carrito {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 23px;
+    height: 23px;
+    padding: 0 6px;
+    border-radius: 50px;
+    background: var(--fondo);
+    color: var(--marca);
+    border: 1px solid var(--borde);
+    font-size: 12px;
+    font-weight: 800;
+}
+
+/* Celulares pequeños */
+@media (max-width: 370px) {
+
+    .productos-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .carrito-producto-imagen {
+        width: 65px;
+        height: 65px;
+    }
+
+    .carrito-encabezado {
+        flex-wrap: wrap;
+    }
+}
+
+
+/* Botón de WhatsApp */
+.boton-whatsapp {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    width: 100%;
+    padding: 15px 22px;
+    border: none;
+    border-radius: 12px;
+    background: #075E54;
+    color: #FFFFFF;
+    font-size: 14px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: 0.2s ease;
+}
+
+.boton-whatsapp:hover {
+    background: #064B43;
+    transform: translateY(-2px);
+}
+
+.boton-whatsapp:active {
+    transform: scale(0.98);
+}
+
+
+/* Validación de campos */
+.campo-resumen input.campo-error {
+    border: 1px solid var(--error);
+    background: #FFF8F6;
+}
+
+.mensaje-error {
+    color: var(--error);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.4;
+}
+
+/* Adaptación del encabezado y portada para celulares */
+@media (max-width: 600px) {
+
+    /* Encabezado */
+    .encabezado-contenido {
+        min-height: 70px;
+        gap: 10px;
+    }
+
+    .marca {
+        gap: 8px;
+    }
+
+    .marca-logo {
+        width: 40px;
+        height: 40px;
+    }
+
+    .marca-texto strong {
+        font-size: 15px;
+    }
+
+    .marca-texto span {
+        font-size: 8px;
+        letter-spacing: 1.5px;
+    }
+
+    .encabezado-eslogan {
+        display: none;
+    }
+
+    /* Portada */
+    .portada {
+        margin-top: 15px;
+        min-height: auto;
+        padding: 25px 20px;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 22px;
+        border-radius: 17px;
+    }
+
+    .portada-contenido {
+        max-width: 100%;
+    }
+
+    .portada h1 {
+        font-size: 30px;
+        margin: 12px 0;
+    }
+
+    .portada-contenido p {
+        font-size: 13px;
+        line-height: 1.6;
+    }
+
+    .portada-decoracion {
+        width: 100%;
+        height: 180px;
+        border-radius: 13px;
+    }
+
+    .catalogo-barra {
+        align-items: center;
+        flex-direction: column;
+        text-align: center;
+    }
+
+    .catalogo-barra .categorias {
+        width: 100%;
+        justify-content: center;
+    }
+
+    /* Catálogo en celulares */
+.seccion-catalogo {
+    padding: 25px 0 45px;
+}
+
+.productos-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: 22px;
+}
+
+.producto-card {
+    min-width: 0;
+    border-radius: 13px;
+}
+
+.producto-imagen {
+    aspect-ratio: 1 / 1;
+}
+
+.producto-categoria {
+    top: 7px;
+    left: 7px;
+    padding: 5px 8px;
+    font-size: 9px;
+}
+
+.producto-informacion {
+    padding: 11px;
+}
+
+.producto-informacion h3 {
+    font-size: 13px;
+    line-height: 1.35;
+    overflow-wrap: break-word;
+}
+
+/* Detalle del producto en celulares */
+.seccion-detalle {
+    min-height: auto;
+    padding: 25px 0 40px;
+}
+
+.boton-volver {
+    margin-bottom: 18px;
+}
+
+.detalle-producto {
+    grid-template-columns: 1fr;
+    gap: 22px;
+    padding: 15px;
+    border-radius: 17px;
+}
+
+.detalle-imagen {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1 / 1;
+    border-radius: 12px;
+}
+
+.detalle-informacion h1 {
+    font-size: 24px;
+}
+
+.detalle-descripcion {
+    font-size: 13px;
+}
+
+.detalle-precio {
+    margin: 16px 0;
+    font-size: 25px;
+}
+
+/* Acciones de compra */
+.detalle-compra {
+    flex-direction: column;
+    gap: 12px;
+    margin-top: 18px;
+}
+
+.selector-cantidad {
+    width: 100%;
+    height: 48px;
+}
+
+.boton-agregar-detalle {
+    width: 100%;
+    min-height: 48px;
+    font-size: 13px;
+}
+
+/* Información adicional */
+.detalle-dato {
+    padding: 13px 0;
+}
+
+/* Carrito en celulares */
+.seccion-carrito {
+    width: 94%;
+    margin: 18px auto;
+    padding: 14px;
+    border-radius: 16px;
+}
+
+.carrito-encabezado {
+    padding: 18px;
+    margin-bottom: 20px;
+}
+
+.carrito-encabezado h2 {
+    font-size: 22px;
+}
+
+.carrito-encabezado p {
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+/* Productos */
+.carrito-productos {
+    gap: 13px;
+}
+
+.carrito-producto {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 13px;
+    padding: 12px;
+}
+
+.carrito-producto-imagen {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+}
+
+.carrito-producto-imagen img {
+    object-fit: contain;
+}
+
+.carrito-producto-informacion h3 {
+    font-size: 16px;
+}
+
+.carrito-producto-informacion p {
+    font-size: 13px;
+}
+
+.carrito-producto-informacion .carrito-subtotal {
+    font-size: 15px;
+}
+
+/* Cantidades */
+.control-cantidad {
+    gap: 16px;
+    margin: 14px 0;
+}
+
+/* Acciones */
+.carrito-acciones {
+    flex-direction: column;
+    gap: 10px;
+}
+
+.carrito-acciones button {
+    width: 100%;
+    min-height: 48px;
+    flex: none;
+}
+
+.boton-seguir-comprando {
+    padding: 13px;
+}
+
+.boton-eliminar-producto {
+    padding: 9px 13px;
+}
+
+/* Resumen del carrito */
+.carrito-total {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 15px;
+    margin-top: 18px;
+    padding: 16px;
+}
+
+.carrito-total-empanadas,
+.carrito-total-precio {
+    min-height: auto;
+    gap: 5px;
+}
+
+.carrito-total-empanadas {
+    font-size: 13px;
+}
+
+.carrito-total-empanadas strong {
+    font-size: 17px;
+}
+
+.carrito-total-precio {
+    text-align: left;
+    padding-top: 12px;
+    border-top: 1px solid var(--borde);
+}
+
+.carrito-total-precio span {
+    font-size: 13px;
+}
+
+.carrito-total-precio strong {
+    font-size: 20px;
+}
+
+/* Botón continuar */
+.boton-ver-resumen {
+    width: 100%;
+    min-height: 48px;
+    padding: 13px;
+    font-size: 13px;
+}
+
 }
 
 </style>
