@@ -143,6 +143,16 @@ const cerrarCarrito = () => {
     }
 };
 
+// Regresar al catálogo desde el carrito
+const regresarAlCatalogo = () => {
+    mostrarCarrito.value = false;
+    mostrarResumen.value = false;
+
+    cerrarDetalle(false);
+
+    navegarA('catalogo');
+};
+
 // Alternar el carrito desde el encabezado
 const alternarCarrito = () => {
     if (mostrarCarrito.value) {
@@ -656,9 +666,9 @@ onBeforeUnmount(() => {
     <button
         type="button"
         class="boton-seguir-comprando"
-        @click="alternarCarrito"
+        @click="regresarAlCatalogo"
     >
-        Seguir comprando
+        Regresar
     </button>
 
     <button
@@ -1850,7 +1860,7 @@ onBeforeUnmount(() => {
 .carrito-producto-imagen img {
     width: 100%;
     height: 100%;
-    object-fit: cover;
+    object-fit: contain;
 }
 
 .carrito-producto-informacion {
@@ -2822,17 +2832,27 @@ onBeforeUnmount(() => {
         font-size: 14px;
     }
 
-    .resumen-acciones {
-        flex-direction: column;
-        gap: 10px;
-        margin-top: 20px;
-    }
+    /* Acciones del resumen en celular */
+.resumen-acciones {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    gap: 8px;
+    width: 100%;
+}
 
-    .resumen-acciones button {
-        width: 100%;
-        padding: 13px;
-        font-size: 13px;
-    }
+.resumen-acciones button {
+    flex: 1 1 0;
+    width: 50%;
+    min-width: 0;
+    min-height: 52px;
+    padding: 10px 5px;
+    font-size: 13px;
+    line-height: 1.3;
+    white-space: normal;
+    justify-content: center;
+}
 
     /* Vista previa del mensaje */
     .vista-previa-mensaje {
@@ -2915,9 +2935,9 @@ onBeforeUnmount(() => {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 10px;
+    gap: 5px;
     width: 100%;
-    padding: 15px 22px;
+    padding: 15px 8px;
     border: none;
     border-radius: 12px;
     background: #075E54;
@@ -2926,6 +2946,13 @@ onBeforeUnmount(() => {
     font-weight: 800;
     cursor: pointer;
     transition: 0.2s ease;
+    text-align: center;
+}
+
+.boton-whatsapp svg {
+    flex-shrink: 0;
+    width: 19px;
+    height: 19px;
 }
 
 .boton-whatsapp:hover {
@@ -3156,12 +3183,17 @@ onBeforeUnmount(() => {
 }
 
 .carrito-producto-imagen {
-    width: 100%;
-    height: auto;
-    aspect-ratio: 16 / 9;
+    width: 320px;
+    height: 320px;
+    flex-shrink: 0;
+    overflow: hidden;
+    border-radius: 12px;
+    background: var(--beige);
 }
 
 .carrito-producto-imagen img {
+    width: 100%;
+    height: 100%;
     object-fit: contain;
 }
 
@@ -3185,16 +3217,22 @@ onBeforeUnmount(() => {
 
 /* Acciones */
 .carrito-acciones {
-    flex-direction: column;
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
     gap: 10px;
+    width: 100%;
 }
 
 .carrito-acciones button {
     width: 100%;
-    min-height: 48px;
-    flex: none;
+    min-width: 0;
+    min-height: 52px;
+    padding: 10px 6px;
+    font-size: 13px;
+    line-height: 1.3;
+    white-space: normal;
 }
-
 .boton-seguir-comprando {
     padding: 13px;
 }
