@@ -118,3 +118,354 @@ img {
     }
 
 }
+
+
+/* =========================================================
+   ACCESO ADMINISTRATIVO
+   ========================================================= */
+
+.login-admin {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 30px 20px;
+    background:
+        radial-gradient(circle at top left, rgba(248, 186, 67, 0.22), transparent 35%),
+        var(--fondo);
+}
+
+.login-admin-contenido {
+    width: 100%;
+    max-width: 440px;
+    padding: 45px 40px;
+    background: var(--blanco);
+    border: 1px solid rgba(184, 159, 122, 0.35);
+    border-radius: 22px;
+    box-shadow: 0 15px 45px rgba(113, 61, 37, 0.12);
+}
+
+.login-admin-contenido h2 {
+    margin-bottom: 10px;
+    color: var(--marca);
+    font-size: 28px;
+    text-align: center;
+}
+
+.login-admin-contenido > p {
+    margin-bottom: 32px;
+    color: var(--texto-secundario);
+    text-align: center;
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+.login-admin form {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+}
+
+.campo-admin {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+}
+
+.campo-admin label {
+    color: var(--marca);
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.campo-admin input {
+    width: 100%;
+    min-height: 48px;
+    padding: 12px 14px;
+    border: 1px solid var(--borde);
+    border-radius: 10px;
+    outline: none;
+    background: #FFFEFA;
+    color: var(--texto);
+    transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.campo-admin input:focus {
+    border-color: var(--terracota);
+    box-shadow: 0 0 0 3px rgba(168, 93, 42, 0.12);
+}
+
+.password-admin {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.password-admin input {
+    flex: 1;
+    min-width: 0;
+}
+
+.password-admin button {
+    padding: 10px;
+    border: none;
+    background: transparent;
+    color: var(--terracota);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.password-admin button:hover {
+    color: var(--marca-hover);
+}
+
+.login-admin form > button {
+    width: 100%;
+    min-height: 50px;
+    margin-top: 5px;
+    border: none;
+    border-radius: 11px;
+    background: var(--marca);
+    color: var(--blanco);
+    font-weight: 700;
+    transition: background 0.2s, transform 0.2s;
+}
+
+.login-admin form > button:hover:not(:disabled) {
+    background: var(--marca-hover);
+    transform: translateY(-2px);
+}
+
+.login-admin form > button:disabled {
+    cursor: not-allowed;
+    opacity: 0.65;
+}
+
+.error-admin {
+    margin: -8px 0 0;
+    padding: 11px 13px;
+    border-radius: 8px;
+    background: #FCE9E5;
+    color: var(--error);
+    font-size: 13px;
+}
+
+
+/* =========================================================
+   PANEL ADMINISTRATIVO
+   ========================================================= */
+
+.panel-admin {
+    min-height: 100vh;
+    background: var(--fondo);
+}
+
+.panel-admin-encabezado {
+    min-height: 95px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    padding: 20px 5%;
+    background: var(--blanco);
+    border-bottom: 1px solid rgba(184, 159, 122, 0.35);
+    box-shadow: var(--sombra);
+}
+
+.panel-admin-encabezado h1 {
+    margin-bottom: 5px;
+    color: var(--marca);
+    font-size: 25px;
+}
+
+.panel-admin-encabezado p {
+    margin-bottom: 0;
+    color: var(--texto-secundario);
+    font-size: 13px;
+}
+
+.panel-admin-encabezado > button {
+    padding: 11px 18px;
+    border: 1px solid var(--marca);
+    border-radius: 9px;
+    background: transparent;
+    color: var(--marca);
+    font-size: 13px;
+    font-weight: 700;
+    transition: all 0.2s;
+}
+
+.panel-admin-encabezado > button:hover {
+    background: var(--marca);
+    color: var(--blanco);
+}
+
+.panel-admin-contenido {
+    display: grid;
+    grid-template-columns: 250px minmax(0, 1fr);
+    gap: 25px;
+    max-width: 1500px;
+    margin: 0 auto;
+    padding: 35px 5%;
+}
+
+.panel-admin-menu {
+    padding: 25px 18px;
+    align-self: start;
+    background: var(--blanco);
+    border: 1px solid rgba(184, 159, 122, 0.3);
+    border-radius: 15px;
+    box-shadow: var(--sombra);
+}
+
+.panel-admin-menu h2 {
+    margin-bottom: 22px;
+    padding: 0 10px;
+    color: var(--marca);
+    font-size: 17px;
+}
+
+.panel-admin-menu nav {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.panel-admin-menu nav button {
+    width: 100%;
+    padding: 13px 12px;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--texto-secundario);
+    text-align: left;
+    font-size: 14px;
+    font-weight: 600;
+    transition: all 0.2s;
+}
+
+.panel-admin-menu nav button:hover {
+    background: var(--beige);
+    color: var(--marca);
+}
+
+.panel-admin-modulos {
+    min-width: 0;
+    min-height: 420px;
+    padding: 30px;
+    background: var(--blanco);
+    border: 1px solid rgba(184, 159, 122, 0.3);
+    border-radius: 15px;
+    box-shadow: var(--sombra);
+}
+
+.panel-admin-modulos h2 {
+    margin-bottom: 12px;
+    color: var(--marca);
+    font-size: 23px;
+}
+
+.panel-admin-modulos > p {
+    color: var(--texto-secundario);
+    font-size: 14px;
+    line-height: 1.7;
+}
+
+.panel-admin-espacio {
+    min-height: 250px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-top: 25px;
+    padding: 25px;
+    border: 2px dashed var(--borde);
+    border-radius: 12px;
+    background: #FFFEFA;
+    text-align: center;
+}
+
+.panel-admin-espacio p {
+    margin: 0;
+    color: var(--texto-secundario);
+    font-size: 14px;
+}
+
+
+/* =========================================================
+   PANTALLA DE VERIFICACIÓN
+   ========================================================= */
+
+#app > div:has(> p) {
+    color: var(--marca);
+}
+
+
+/* =========================================================
+   DISEÑO RESPONSIVO ADMINISTRATIVO
+   ========================================================= */
+
+@media (max-width: 768px) {
+
+    .login-admin-contenido {
+        padding: 35px 25px;
+    }
+
+    .panel-admin-encabezado {
+        align-items: flex-start;
+        padding: 20px;
+    }
+
+    .panel-admin-encabezado h1 {
+        font-size: 20px;
+    }
+
+    .panel-admin-contenido {
+        grid-template-columns: 1fr;
+        gap: 18px;
+        padding: 20px;
+    }
+
+    .panel-admin-menu {
+        padding: 18px;
+    }
+
+    .panel-admin-menu nav {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .panel-admin-modulos {
+        min-height: 350px;
+        padding: 22px;
+    }
+
+}
+
+@media (max-width: 480px) {
+
+    .login-admin-contenido {
+        padding: 30px 20px;
+    }
+
+    .login-admin-contenido h2 {
+        font-size: 24px;
+    }
+
+    .panel-admin-encabezado {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .panel-admin-encabezado > button {
+        width: 100%;
+    }
+
+    .panel-admin-menu nav {
+        grid-template-columns: 1fr;
+    }
+
+    .panel-admin-modulos h2 {
+        font-size: 20px;
+    }
+
+}

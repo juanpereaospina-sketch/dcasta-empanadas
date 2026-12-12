@@ -1,12 +1,98 @@
 <script setup>
+/* ==========================================================================
+   ÍNDICE
+   1. IMPORTACIONES
+   2. CONSTANTES
+   3. ESTADO
+      3.1 Catálogo y filtros
+      3.2 Detalle del producto
+      3.3 Carrito
+      3.4 Resumen y datos del cliente
+      3.5 Notificaciones
+   4. UTILIDADES
+   5. PROPIEDADES COMPUTADAS
+   6. NOTIFICACIONES
+   7. CATÁLOGO
+   8. DETALLE DEL PRODUCTO
+   9. CARRITO
+   10. VALIDACIÓN DE DATOS DEL CLIENTE
+   11. MENSAJE DEL PEDIDO Y WHATSAPP
+   12. NAVEGACIÓN E HISTORIAL
+   13. CICLO DE VIDA
+   ========================================================================== */
+
+
+/* ==========================================================================
+   1. IMPORTACIONES
+   ========================================================================== */
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
 import { obtenerCatalogo, obtenerDetalleProducto } from '../services/catalogoService';
+import MiCuenta from './MiCuenta.vue';
+import { obtenerPerfilCliente } from '../services/authService';
+import PerfilCliente from './PerfilCliente.vue';
+
+const emit = defineEmits(['abrir-admin']);
+
+/* ==========================================================================
+   2. CONSTANTES
+   ========================================================================== */
+
+// US-15: Número de WhatsApp de prueba
+// Código de país de Colombia + número ficticio
+const NUMERO_WHATSAPP = '573174340952';
+
+// Categorías disponibles en el catálogo
+const categorias = [
+    'Todas',
+    'Gourmet',
+    'Especiales',
+    'Tradicionales'
+];
+
+/* ==========================================================================
+   3. ESTADO
+   ========================================================================== */
+
+/* ---------- 3.1 Catálogo y filtros ---------- */
 
 // Productos obtenidos desde Neon
 const productos = ref([]);
 
+// Estados de consulta
+const cargando = ref(true);
+const error = ref(false);
+
+// Controles visuales del catálogo
+const busqueda = ref('');
+const categoriaSeleccionada = ref('Todas');
+
+
+/* ---------- 3.2 Detalle del producto ---------- */
+
+// Detalle del producto seleccionado
+const productoSeleccionado = ref(null);
+const cantidadDetalle = ref(1);
+const productoSeleccionadoId = ref(null);
+const cargandoDetalle = ref(false);
+const errorDetalle = ref(false);
+
+
+/* ---------- 3.3 Carrito ---------- */
+
 // Productos agregados al carrito
 const carrito = ref([]);
+
+// Controlar la visibilidad del carrito
+const mostrarCarrito = ref(false);
+
+// Controlar la ventana de Mi cuenta
+const mostrarMiCuenta = ref(false);
+const mostrarPerfil = ref(false);
+
+// Cliente que tiene una sesión activa
+const clienteAutenticado = ref(null);
+
+/* ---------- 3.4 Resumen y datos del cliente ---------- */
 
 // Controlar la visualización del resumen
 const mostrarResumen = ref(false);
@@ -18,7 +104,6 @@ const datosCliente = ref({
     direccion: ''
 });
 
-
 // Errores de validación de los datos del cliente
 const erroresCliente = ref({
     nombre: '',
@@ -26,49 +111,170 @@ const erroresCliente = ref({
 });
 
 
-// Validar los datos de contacto
-
-const validarDatosCliente = () => {
-    erroresCliente.value.nombre = '';
-    erroresCliente.value.telefono = '';
-
-    const nombre = datosCliente.value.nombre.trim();
-    const telefono = datosCliente.value.telefono.trim();
-
-    // Validar nombre
-    if (!nombre) {
-        erroresCliente.value.nombre = 'Este campo es obligatorio.';
-    } else if (!/^[\p{L}\p{M}\s'-]+$/u.test(nombre)) {
-        erroresCliente.value.nombre =
-            'El nombre solo puede contener letras y espacios.';
-    }
-
-    // Validar teléfono
-    if (!telefono) {
-        erroresCliente.value.telefono = 'Este campo es obligatorio.';
-    } else {
-        const telefonoLimpio = telefono.replace(/[\s()-]/g, '');
-
-        if (!/^\d+$/.test(telefonoLimpio)) {
-            erroresCliente.value.telefono =
-                'El teléfono solo puede contener números.';
-        } else if (!/^3\d{9}$/.test(telefonoLimpio)) {
-            erroresCliente.value.telefono =
-                'Ingresa un celular válido de 10 dígitos que comience por 3.';
-        }
-    }
-
-    return !erroresCliente.value.nombre &&
-           !erroresCliente.value.telefono;
-};
-
-// Controlar la visibilidad del carrito
-const mostrarCarrito = ref(false);
+/* ---------- 3.5 Notificaciones ---------- */
 
 // Mensaje de respuesta al agregar productos
 const notificaciones = ref([]);
 
 let siguienteNotificacionId = 0;
+
+
+/* ==========================================================================
+   4. UTILIDADES
+   ========================================================================== */
+
+// Formatear precios en pesos colombianos
+const formatearPrecio = (precio) => {
+    return new Intl.NumberFormat('es-CO', {
+        style: 'currency',
+        currency: 'COP',
+        maximumFractionDigits: 0
+    }).format(Number(precio));
+};
+
+// Calcular subtotal de cada producto
+const calcularSubtotal = (producto) => {
+    return Number(producto.precio) * Number(producto.cantidad);
+};
+
+// Recibir los datos del cliente cuando inicia sesión
+const manejarInicioSesion = (cliente) => {
+    clienteAutenticado.value = cliente;
+
+    // Cargar sus datos en el resumen del pedido
+    datosCliente.value = {
+        nombre: cliente.nombre_completo || '',
+        telefono: cliente.telefono || '',
+        direccion: cliente.direccion || ''
+    };
+};
+
+// Actualizar los datos del cliente después de editar su perfil
+const manejarActualizacionPerfil = (cliente) => {
+    clienteAutenticado.value = cliente;
+
+    datosCliente.value = {
+        nombre: cliente.nombre_completo || '',
+        telefono: cliente.telefono || '',
+        direccion: cliente.direccion || ''
+    };
+};
+
+// Cerrar la sesión del cliente
+const cerrarSesionCliente = () => {
+    localStorage.removeItem('tokenCliente');
+    localStorage.removeItem('cliente');
+
+    clienteAutenticado.value = null;
+    mostrarPerfil.value = false;
+};
+
+// Recuperar la sesión cuando se vuelve a abrir la página
+const cargarSesionCliente = async () => {
+    const token = localStorage.getItem('tokenCliente');
+
+    if (!token) return;
+
+    try {
+        const respuesta = await obtenerPerfilCliente(token);
+        const cliente = respuesta.cliente || respuesta;
+
+        manejarInicioSesion(cliente);
+
+    } catch (error) {
+        if (
+            error.response?.status === 401 ||
+            error.response?.status === 403
+        ) {
+            localStorage.removeItem('tokenCliente');
+            localStorage.removeItem('cliente');
+            clienteAutenticado.value = null;
+        }
+    }
+};
+
+/* ==========================================================================
+   5. PROPIEDADES COMPUTADAS
+   ========================================================================== */
+
+// Filtrar productos por búsqueda y categoría
+const productosFiltrados = computed(() => {
+    return productos.value.filter(producto => {
+        const texto = busqueda.value.toLowerCase();
+
+        const coincideBusqueda =
+            producto.nombre.toLowerCase().includes(texto) ||
+            (producto.descripcion || '').toLowerCase().includes(texto);
+
+        const coincideCategoria =
+            categoriaSeleccionada.value === 'Todas' ||
+            producto.categoria === categoriaSeleccionada.value;
+
+        return coincideBusqueda && coincideCategoria;
+    });
+});
+
+// Consultar los productos de la categoría seleccionada
+const productosDeCategoria = computed(() => {
+    if (categoriaSeleccionada.value === 'Todas') {
+        return productos.value;
+    }
+
+    return productos.value.filter(producto =>
+        producto.categoria === categoriaSeleccionada.value
+    );
+});
+
+// Cantidad total de unidades o paquetes en el carrito
+const cantidadProductosCarrito = computed(() => {
+    return carrito.value.reduce(
+        (total, producto) => total + Number(producto.cantidad),
+        0
+    );
+});
+
+// Calcular el total del pedido
+const totalPedido = computed(() => {
+    return carrito.value.reduce(
+        (total, producto) => total + calcularSubtotal(producto),
+        0
+    );
+});
+
+// Generar el mensaje con los datos actuales del pedido
+const mensajePedido = computed(() => {
+    const lineasProductos = carrito.value.map((producto, indice) => {
+        return [
+            `${indice + 1}. ${producto.nombre}`,
+            `   Presentación: ${producto.presentacion || 'No especificada'}`,
+            `   Cantidad: ${producto.cantidad}`,
+            `   Precio: ${formatearPrecio(producto.precio)}`,
+            `   Subtotal: ${formatearPrecio(calcularSubtotal(producto))}`
+        ].join('\n');
+    });
+
+    const nombre = datosCliente.value.nombre.trim();
+    const telefono = datosCliente.value.telefono.trim();
+    const direccion = datosCliente.value.direccion.trim();
+
+    return [
+        'RESUMEN DEL PEDIDO',
+        '',
+        `Cliente: ${nombre}`,
+        `Teléfono: ${telefono}`,
+        ...(direccion ? [`Dirección de entrega: ${direccion}`] : []),
+        '',
+        'PRODUCTOS:',
+        ...lineasProductos,
+        '',
+        `TOTAL DEL PEDIDO: ${formatearPrecio(totalPedido.value)}`
+    ].join('\n');
+});
+
+
+/* ==========================================================================
+   6. NOTIFICACIONES
+   ========================================================================== */
 
 // Mostrar una notificación
 const mostrarNotificacion = (mensaje, tipo) => {
@@ -99,86 +305,31 @@ const quitarNotificacion = (id) => {
     );
 };
 
-// Detalle del producto seleccionado
-const productoSeleccionado = ref(null);
-const cantidadDetalle = ref(1);
-const productoSeleccionadoId = ref(null);
-const cargandoDetalle = ref(false);
-const errorDetalle = ref(false);
 
-// Historial de navegación de D'Casta
-const navegarA = (vista, productoId = null) => {
-    window.history.pushState(
-        {
-            dcastaEmpanadas: true,
-            vista,
-            productoId
-        },
-        '',
-        window.location.href
-    );
-};
+/* ==========================================================================
+   7. CATÁLOGO
+   ========================================================================== */
 
-// Abrir el carrito
-const abrirCarrito = () => {
-    if (mostrarCarrito.value) return;
+// Consultar catálogo
+const cargarCatalogo = async () => {
+    try {
+        cargando.value = true;
+        error.value = false;
 
-    navegarA('carrito');
+        productos.value = await obtenerCatalogo();
 
-    mostrarCarrito.value = true;
-    mostrarResumen.value = false;
+    } catch (err) {
+        error.value = true;
 
-    cerrarDetalle(false);
-};
-
-// Cerrar el carrito y regresar a la vista anterior
-const cerrarCarrito = () => {
-    if (
-        window.history.state?.dcastaEmpanadas &&
-        window.history.state.vista === 'carrito'
-    ) {
-        window.history.back();
-    } else {
-        mostrarCarrito.value = false;
+    } finally {
+        cargando.value = false;
     }
 };
 
-// Regresar al catálogo desde el carrito
-const regresarAlCatalogo = () => {
-    mostrarCarrito.value = false;
-    mostrarResumen.value = false;
 
-    cerrarDetalle(false);
-
-    navegarA('catalogo');
-};
-
-// Alternar el carrito desde el encabezado
-const alternarCarrito = () => {
-    if (mostrarCarrito.value) {
-        cerrarCarrito();
-    } else {
-        abrirCarrito();
-    }
-};
-
-// Controlar el botón Atrás y Adelante del navegador
-const controlarHistorial = (evento) => {
-    const estado = evento.state;
-
-    if (!estado?.dcastaEmpanadas) {
-        return;
-    }
-
-    mostrarCarrito.value = estado.vista === 'carrito';
-    mostrarResumen.value = estado.vista === 'resumen';
-
-    if (estado.vista === 'detalle' && estado.productoId) {
-        verDetalleProducto(estado.productoId, false);
-    } else {
-        cerrarDetalle(false);
-    }
-};
+/* ==========================================================================
+   8. DETALLE DEL PRODUCTO
+   ========================================================================== */
 
 // Consultar detalle de un producto
 const verDetalleProducto = async (id, agregarHistorial = true) => {
@@ -214,6 +365,59 @@ const cerrarDetalle = (limpiarHistorial = true) => {
         // El cierre manual se conectará al historial en el siguiente paso.
     }
 };
+
+
+/* ==========================================================================
+   9. CARRITO
+   ========================================================================== */
+
+/* ---------- 9.1 Visibilidad del carrito ---------- */
+
+// Abrir el carrito
+const abrirCarrito = () => {
+    if (mostrarCarrito.value) return;
+
+    navegarA('carrito');
+
+    mostrarCarrito.value = true;
+    mostrarResumen.value = false;
+
+    cerrarDetalle(false);
+};
+
+// Cerrar el carrito y regresar a la vista anterior
+const cerrarCarrito = () => {
+    if (
+        window.history.state?.dcastaEmpanadas &&
+        window.history.state.vista === 'carrito'
+    ) {
+        window.history.back();
+    } else {
+        mostrarCarrito.value = false;
+    }
+};
+
+// Alternar el carrito desde el encabezado
+const alternarCarrito = () => {
+    if (mostrarCarrito.value) {
+        cerrarCarrito();
+    } else {
+        abrirCarrito();
+    }
+};
+
+// Regresar al catálogo desde el carrito
+const regresarAlCatalogo = () => {
+    mostrarCarrito.value = false;
+    mostrarResumen.value = false;
+
+    cerrarDetalle(false);
+
+    navegarA('catalogo');
+};
+
+
+/* ---------- 9.2 Productos del carrito ---------- */
 
 // Agregar un producto al carrito
 const agregarAlCarrito = async (producto, cantidad = 1) => {
@@ -265,94 +469,6 @@ const agregarAlCarrito = async (producto, cantidad = 1) => {
     }
 };
 
-// Cantidad total de unidades o paquetes en el carrito
-const cantidadProductosCarrito = computed(() => {
-    return carrito.value.reduce(
-        (total, producto) => total + Number(producto.cantidad),
-        0
-    );
-});
-
-// Calcular subtotal de cada producto
-const calcularSubtotal = (producto) => {
-    return Number(producto.precio) * Number(producto.cantidad);
-};
-
-// Calcular el total del pedido
-const totalPedido = computed(() => {
-    return carrito.value.reduce(
-        (total, producto) => total + calcularSubtotal(producto),
-        0
-    );
-});
-
-// US-15: Número de WhatsApp de prueba
-// Código de país de Colombia + número ficticio
-const NUMERO_WHATSAPP = '573174340952';
-
-// Copiar el mensaje si WhatsApp no se puede abrir
-const copiarMensajePedido = async () => {
-    try {
-        await navigator.clipboard.writeText(mensajePedido.value);
-        alert('Mensaje copiado. Puedes pegarlo en WhatsApp.');
-    } catch (error) {
-        alert('No fue posible copiar el mensaje. Intenta nuevamente.');
-    }
-};
-
-// Generar el mensaje con los datos actuales del pedido
-const mensajePedido = computed(() => {
-    const lineasProductos = carrito.value.map((producto, indice) => {
-        return [
-            `${indice + 1}. ${producto.nombre}`,
-            `   Presentación: ${producto.presentacion || 'No especificada'}`,
-            `   Cantidad: ${producto.cantidad}`,
-            `   Precio: ${formatearPrecio(producto.precio)}`,
-            `   Subtotal: ${formatearPrecio(calcularSubtotal(producto))}`
-        ].join('\n');
-    });
-
-    const nombre = datosCliente.value.nombre.trim();
-    const telefono = datosCliente.value.telefono.trim();
-    const direccion = datosCliente.value.direccion.trim();
-
-    return [
-        'RESUMEN DEL PEDIDO',
-        '',
-        `Cliente: ${nombre}`,
-        `Teléfono: ${telefono}`,
-        ...(direccion ? [`Dirección de entrega: ${direccion}`] : []),
-        '',
-        'PRODUCTOS:',
-        ...lineasProductos,
-        '',
-        `TOTAL DEL PEDIDO: ${formatearPrecio(totalPedido.value)}`
-    ].join('\n');
-});
-
-
-// US-15: Abrir WhatsApp con el mensaje del pedido
-const abrirWhatsApp = () => {
-    if (carrito.value.length === 0) {
-        alert('Debes agregar productos al carrito.');
-        return;
-    }
-
-    if (!validarDatosCliente()) {
-        return;
-    }
-
-    const mensaje = encodeURIComponent(mensajePedido.value);
-
-    const telefono = NUMERO_WHATSAPP.replace(/\D/g, '');
-
-    const enlaceWhatsApp =
-        `https://wa.me/${telefono}?text=${mensaje}`;
-
-    window.open(enlaceWhatsApp, '_blank');
-};
-
-
 // Aumentar cantidad
 const aumentarCantidad = (id) => {
     const producto = carrito.value.find(
@@ -381,6 +497,9 @@ const eliminarDelCarrito = (id) => {
         item => item.id_producto !== id
     );
 };
+
+
+/* ---------- 9.3 Resumen del pedido ---------- */
 
 // Abrir el resumen del pedido
 const abrirResumen = () => {
@@ -411,73 +530,122 @@ const volverAlCarrito = () => {
     }
 };
 
-// Formatear precios en pesos colombianos
-const formatearPrecio = (precio) => {
-    return new Intl.NumberFormat('es-CO', {
-        style: 'currency',
-        currency: 'COP',
-        maximumFractionDigits: 0
-    }).format(Number(precio));
-};
 
-// Estados de consulta
-const cargando = ref(true);
-const error = ref(false);
+/* ==========================================================================
+   10. VALIDACIÓN DE DATOS DEL CLIENTE
+   ========================================================================== */
 
-// Controles visuales del catálogo
-const busqueda = ref('');
-const categoriaSeleccionada = ref('Todas');
+// Validar los datos de contacto
+const validarDatosCliente = () => {
+    erroresCliente.value.nombre = '';
+    erroresCliente.value.telefono = '';
 
-const categorias = [
-    'Todas',
-    'Gourmet',
-    'Especiales',
-    'Tradicionales'
-];
+    const nombre = datosCliente.value.nombre.trim();
+    const telefono = datosCliente.value.telefono.trim();
 
-// Filtrar productos por búsqueda y categoría
-const productosFiltrados = computed(() => {
-    return productos.value.filter(producto => {
-        const texto = busqueda.value.toLowerCase();
-
-        const coincideBusqueda =
-            producto.nombre.toLowerCase().includes(texto) ||
-            (producto.descripcion || '').toLowerCase().includes(texto);
-
-        const coincideCategoria =
-            categoriaSeleccionada.value === 'Todas' ||
-            producto.categoria === categoriaSeleccionada.value;
-
-        return coincideBusqueda && coincideCategoria;
-    });
-});
-
-// Consultar los productos de la categoría seleccionada
-const productosDeCategoria = computed(() => {
-    if (categoriaSeleccionada.value === 'Todas') {
-        return productos.value;
+    // Validar nombre
+    if (!nombre) {
+        erroresCliente.value.nombre = 'Este campo es obligatorio.';
+    } else if (!/^[\p{L}\p{M}\s'-]+$/u.test(nombre)) {
+        erroresCliente.value.nombre =
+            'El nombre solo puede contener letras y espacios.';
     }
 
-    return productos.value.filter(producto =>
-        producto.categoria === categoriaSeleccionada.value
-    );
-});
+    // Validar teléfono
+    if (!telefono) {
+        erroresCliente.value.telefono = 'Este campo es obligatorio.';
+    } else {
+        const telefonoLimpio = telefono.replace(/[\s()-]/g, '');
 
-// Consultar catálogo
-const cargarCatalogo = async () => {
+        if (!/^\d+$/.test(telefonoLimpio)) {
+            erroresCliente.value.telefono =
+                'El teléfono solo puede contener números.';
+        } else if (!/^3\d{9}$/.test(telefonoLimpio)) {
+            erroresCliente.value.telefono =
+                'Ingresa un celular válido de 10 dígitos que comience por 3.';
+        }
+    }
+
+    return !erroresCliente.value.nombre &&
+           !erroresCliente.value.telefono;
+};
+
+
+/* ==========================================================================
+   11. MENSAJE DEL PEDIDO Y WHATSAPP
+   ========================================================================== */
+
+// Copiar el mensaje si WhatsApp no se puede abrir
+const copiarMensajePedido = async () => {
     try {
-        cargando.value = true;
-        error.value = false;
-
-        productos.value = await obtenerCatalogo();
-
-    } catch (err) {
-        error.value = true;
-
-    } finally {
-        cargando.value = false;
+        await navigator.clipboard.writeText(mensajePedido.value);
+        alert('Mensaje copiado. Puedes pegarlo en WhatsApp.');
+    } catch (error) {
+        alert('No fue posible copiar el mensaje. Intenta nuevamente.');
     }
 };
+
+// US-15: Abrir WhatsApp con el mensaje del pedido
+const abrirWhatsApp = () => {
+    if (carrito.value.length === 0) {
+        alert('Debes agregar productos al carrito.');
+        return;
+    }
+
+    if (!validarDatosCliente()) {
+        return;
+    }
+
+    const mensaje = encodeURIComponent(mensajePedido.value);
+
+    const telefono = NUMERO_WHATSAPP.replace(/\D/g, '');
+
+    const enlaceWhatsApp =
+        `https://wa.me/${telefono}?text=${mensaje}`;
+
+    window.open(enlaceWhatsApp, '_blank');
+};
+
+
+/* ==========================================================================
+   12. NAVEGACIÓN E HISTORIAL
+   ========================================================================== */
+
+// Historial de navegación de D'Casta
+const navegarA = (vista, productoId = null) => {
+    window.history.pushState(
+        {
+            dcastaEmpanadas: true,
+            vista,
+            productoId
+        },
+        '',
+        window.location.href
+    );
+};
+
+// Controlar el botón Atrás y Adelante del navegador
+const controlarHistorial = (evento) => {
+    const estado = evento.state;
+
+    if (!estado?.dcastaEmpanadas) {
+        return;
+    }
+
+    mostrarCarrito.value = estado.vista === 'carrito';
+    mostrarResumen.value = estado.vista === 'resumen';
+
+    if (estado.vista === 'detalle' && estado.productoId) {
+        verDetalleProducto(estado.productoId, false);
+    } else {
+        cerrarDetalle(false);
+    }
+};
+
+
+/* ==========================================================================
+   13. CICLO DE VIDA
+   ========================================================================== */
 
 onMounted(() => {
     window.history.replaceState(
@@ -492,6 +660,7 @@ onMounted(() => {
     window.addEventListener('popstate', controlarHistorial);
 
     cargarCatalogo();
+    cargarSesionCliente();
 });
 
 onBeforeUnmount(() => {
@@ -499,6 +668,7 @@ onBeforeUnmount(() => {
 });
 
 </script>
+
 
 
 <template>
@@ -518,6 +688,31 @@ onBeforeUnmount(() => {
                         <span>EMPANADAS</span>
                     </div>
                 </a>
+
+                <button
+                    class="boton-cuenta"
+                    @click="clienteAutenticado ? mostrarPerfil = true : mostrarMiCuenta = true"
+                    :aria-label="clienteAutenticado ? 'Abrir perfil de ' + clienteAutenticado.nombre_completo : 'Abrir Mi cuenta'"
+                >
+                    <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        width="20"
+                        height="20"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                    >
+                        <circle cx="12" cy="8" r="4"/>
+                        <path d="M5 21a7 7 0 0 1 14 0"/>
+                    </svg>
+
+                    <span>
+                        {{ clienteAutenticado ? `Hola, ${clienteAutenticado.nombre_completo}` : 'Mi cuenta' }}
+                    </span>
+                </button>
 
                 <button class="boton-carrito" @click="alternarCarrito">
                     <svg
@@ -548,6 +743,20 @@ onBeforeUnmount(() => {
             </div>
         </header>
 
+        <MiCuenta
+            v-if="mostrarMiCuenta"
+            @cerrar="mostrarMiCuenta = false"
+            @iniciar-sesion="manejarInicioSesion"
+        />
+
+        <PerfilCliente
+            v-if="mostrarPerfil && clienteAutenticado"
+            :cliente="clienteAutenticado"
+            @cerrar="mostrarPerfil = false"
+            @actualizar-perfil="manejarActualizacionPerfil"
+            @cerrar-sesion="cerrarSesionCliente"
+        />
+        
         <!-- Notificaciones flotantes -->
         <div class="contenedor-notificaciones">
             <div
@@ -1119,6 +1328,9 @@ onBeforeUnmount(() => {
                 <strong>D'CASTA EMPANADAS</strong>
                 <p>Congeladas · Precocidas · Hechas con amor</p>
                 <small>© 2026 D'Casta Empanadas</small>
+                <a href="#" @click.prevent="$emit('abrir-admin')">
+                    Acceso administrativo
+                </a>
             </div>
         </footer>
 

@@ -3,6 +3,8 @@ const cors = require('cors');
 require('dotenv').config();
 const pool = require('./config/database');
 const productoRoutes = require('./routes/productoRoutes');
+const clienteRoutes = require('./routes/clienteRoutes');
+const adminRoutes = require('./routes/adminRoutes');
 
 const app = express();
 
@@ -10,6 +12,8 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 app.use('/api', productoRoutes);
+app.use('/api', clienteRoutes);
+app.use('/api', adminRoutes);
 
 // Ruta de prueba
 app.get('/', (req, res) => {
