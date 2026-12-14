@@ -1,6 +1,6 @@
 
 <script setup>
-import { ref, onMounted } from 'vue';
+import { ref, onMounted, onBeforeUnmount } from 'vue';
 import Catalogo from './components/Catalogo.vue';
 import LoginAdmin from './components/LoginAdmin.vue';
 import PanelAdmin from './components/PanelAdmin.vue';
@@ -8,6 +8,32 @@ import { verificarAccesoAdmin } from './services/adminService';
 
 const vistaActual = ref('catalogo');
 const cargandoSesion = ref(true);
+
+const cambiarVista = (nuevaVista, registrarHistorial = true) => {
+    if (vistaActual.value === nuevaVista) return;
+
+    vistaActual.value = nuevaVista;
+
+    if (registrarHistorial) {
+        window.history.pushState(
+            { vista: nuevaVista },
+            '',
+            window.location.pathname + window.location.search
+        );
+    }
+};
+
+const manejarNavegacion = (evento) => {
+    const vista = evento.state?.vista || 'catalogo';
+
+    // Evitar regresar al panel si no existe una sesión válida.
+    if (vista === 'panel' && !localStorage.getItem('tokenAdmin')) {
+        cambiarVista('catalogo', false);
+        return;
+    }
+
+    vistaActual.value = vista;
+};
 
 const verificarSesion = async () => {
     const token = localStorage.getItem('tokenAdmin');
@@ -19,28 +45,46 @@ const verificarSesion = async () => {
 
     try {
         await verificarAccesoAdmin(token);
+
         vistaActual.value = 'panel';
+
+        window.history.replaceState(
+            { vista: 'panel' },
+            '',
+            window.location.pathname + window.location.search
+        );
     } catch (error) {
         localStorage.removeItem('tokenAdmin');
         localStorage.removeItem('administrador');
+        vistaActual.value = 'catalogo';
     } finally {
         cargandoSesion.value = false;
     }
 };
 
 const iniciarSesionExitosa = () => {
-    vistaActual.value = 'panel';
+    cambiarVista('panel');
 };
 
 const abrirLoginAdmin = () => {
-    vistaActual.value = 'login-admin';
+    cambiarVista('login-admin');
 };
 
 const cerrarSesion = () => {
-    vistaActual.value = 'catalogo';
+    localStorage.removeItem('tokenAdmin');
+    localStorage.removeItem('administrador');
+
+    cambiarVista('catalogo');
 };
 
-onMounted(verificarSesion);
+onMounted(() => {
+    window.addEventListener('popstate', manejarNavegacion);
+    verificarSesion();
+});
+
+onBeforeUnmount(() => {
+    window.removeEventListener('popstate', manejarNavegacion);
+});
 </script>
 
 <template>

@@ -6,7 +6,7 @@ import CategoriasAdmin from './CategoriasAdmin.vue';
 
 const emit = defineEmits(['cerrar-sesion']);
 
-const vistaActual = ref('dashboard');
+const vistaActual = ref('productos');
 
 const cerrarSesion = () => {
     localStorage.removeItem('tokenAdmin');
@@ -35,42 +35,25 @@ const cerrarSesion = () => {
 
                 <nav>
                     <button
-                        :class="{ 'menu-activo': vistaActual === 'dashboard' }"
-                        @click="vistaActual = 'dashboard'"
-                    >
-                        Dashboard
-                    </button>
-                    <button
                         :class="{ 'menu-activo': vistaActual === 'productos' }"
                         @click="vistaActual = 'productos'"
                     >
                         Productos
                     </button>
+
                     <button
                         :class="{ 'menu-activo': vistaActual === 'categorias' }"
                         @click="vistaActual = 'categorias'"
                     >
                         Categorías
                     </button>
-                    <button>Pedidos</button>
                 </nav>
             </aside>
 
             <section class="panel-admin-modulos">
                 <ProductosAdmin v-if="vistaActual === 'productos'" />
+
                 <CategoriasAdmin v-else-if="vistaActual === 'categorias'" />
-
-                <template v-else>
-                    <h2>Bienvenido al panel administrativo</h2>
-                    <p>
-                        Desde aquí podrás administrar los productos y categorías
-                        de D'Casta Empanadas.
-                    </p>
-
-                    <div class="panel-admin-espacio">
-                        <p>Selecciona un módulo del menú para comenzar.</p>
-                    </div>
-                </template>
             </section>
         </main>
     </div>

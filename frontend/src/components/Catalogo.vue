@@ -688,74 +688,82 @@ onBeforeUnmount(() => {
 <template>
     <div class="pagina-catalogo">
 
-        <!-- Encabezado -->
-        <header class="encabezado">
-            <div class="contenedor encabezado-contenido">
-                <a href="#" class="marca">
-                    <img
-                        class="marca-logo"
-                        src="/imagenes/Dcasta.jpeg"
-                        alt="Logo de D'Casta Empanadas"
-                    >
-                    <div class="marca-texto">
-                        <strong>D'CASTA</strong>
-                        <span>EMPANADAS</span>
-                    </div>
-                </a>
+        
+<!-- Encabezado -->
+<header class="encabezado">
+    <div class="contenedor encabezado-contenido">
 
-                <button
-                    class="boton-cuenta"
-                    @click="clienteAutenticado ? mostrarPerfil = true : mostrarMiCuenta = true"
-                    :aria-label="clienteAutenticado ? 'Abrir perfil de ' + clienteAutenticado.nombre_completo : 'Abrir Mi cuenta'"
-                >
-                    <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        width="20"
-                        height="20"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="2"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                    >
-                        <circle cx="12" cy="8" r="4"/>
-                        <path d="M5 21a7 7 0 0 1 14 0"/>
-                    </svg>
-
-                    <span>
-                        {{ clienteAutenticado ? `Hola, ${clienteAutenticado.nombre_completo}` : 'Mi cuenta' }}
-                    </span>
-                </button>
-
-                <button class="boton-carrito" @click="alternarCarrito">
-                    <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        width="20"
-                        height="20"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="2"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                    >
-                        <circle cx="9" cy="21" r="1"/>
-                        <circle cx="20" cy="21" r="1"/>
-                        <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>
-                    </svg>
-
-                    <span>Mi carrito</span>
-
-                    <span
-                        v-if="cantidadProductosCarrito > 0"
-                        class="contador-carrito"
-                    >
-                        {{ cantidadProductosCarrito }}
-                    </span>
-                </button>
+        <a href="#" class="marca">
+            <img
+                class="marca-logo"
+                src="/imagenes/Dcasta.jpeg"
+                alt="Logo de D'Casta Empanadas"
+            >
+            <div class="marca-texto">
+                <strong>D'CASTA</strong>
+                <span>EMPANADAS</span>
             </div>
-        </header>
+        </a>
+
+        <!-- Acciones del encabezado -->
+        <div class="encabezado-acciones">
+
+            <button class="boton-carrito" @click="alternarCarrito">
+                <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    width="20"
+                    height="20"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                >
+                    <circle cx="9" cy="21" r="1"/>
+                    <circle cx="20" cy="21" r="1"/>
+                    <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>
+                </svg>
+
+                <span>Mi carrito</span>
+
+                <span
+                    v-if="cantidadProductosCarrito > 0"
+                    class="contador-carrito"
+                >
+                    {{ cantidadProductosCarrito }}
+                </span>
+            </button>
+
+            <button
+                class="boton-cuenta"
+                @click="clienteAutenticado ? mostrarPerfil = true : mostrarMiCuenta = true"
+                :aria-label="clienteAutenticado ? 'Abrir perfil de ' + clienteAutenticado.nombre_completo : 'Abrir Mi cuenta'"
+            >
+                <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    width="20"
+                    height="20"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                >
+                    <circle cx="12" cy="8" r="4"/>
+                    <path d="M5 21a7 7 0 0 1 14 0"/>
+                </svg>
+
+                <span>
+                    {{ clienteAutenticado ? `Hola, ${clienteAutenticado.nombre_completo}` : 'Mi cuenta' }}
+                </span>
+            </button>
+
+        </div>
+    </div>
+</header>
+
 
         <MiCuenta
             v-if="mostrarMiCuenta"
@@ -1257,7 +1265,7 @@ onBeforeUnmount(() => {
                     </div>
 
                     <!-- Sin productos -->
-                    <div v-else-if="productos.length === 0" class="estado">
+                    <div v-else-if="productos.length === 0" class="estado estado-vacio">
                         <h3>Pronto tendremos novedades</h3>
                         <p>Actualmente no tenemos productos disponibles.</p>
                     </div>
@@ -1467,6 +1475,86 @@ onBeforeUnmount(() => {
     align-items: center;
     justify-content: space-between;
 }
+
+.encabezado-acciones {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px;
+    margin-left: auto;
+}
+
+/* Botones de Mi cuenta y Mi carrito */
+.boton-cuenta,
+.boton-carrito {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    min-height: 42px;
+    padding: 10px 15px;
+    border: 1px solid var(--borde);
+    border-radius: 10px;
+    background: var(--blanco);
+    color: var(--marca);
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.boton-cuenta:hover,
+.boton-carrito:hover {
+    background: var(--beige);
+    border-color: var(--terracota);
+    transform: translateY(-2px);
+}
+
+.boton-cuenta svg,
+.boton-carrito svg {
+    flex-shrink: 0;
+}
+
+.encabezado-contenido {
+    gap: 12px;
+}
+
+.contador-carrito {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 19px;
+    height: 19px;
+    padding: 0 5px;
+    border-radius: 50%;
+    background: var(--amarillo);
+    color: var(--marca);
+    font-size: 10px;
+    font-weight: 800;
+}
+
+/* Adaptación para celulares */
+@media (max-width: 600px) {
+    .encabezado-contenido {
+        gap: 8px;
+    }
+
+    .boton-cuenta,
+    .boton-carrito {
+        min-height: 39px;
+        gap: 6px;
+        padding: 8px 10px;
+        font-size: 11px;
+    }
+
+    .boton-cuenta svg,
+    .boton-carrito svg {
+        width: 18px;
+        height: 18px;
+    }
+}
+
 
 .marca {
     display: flex;

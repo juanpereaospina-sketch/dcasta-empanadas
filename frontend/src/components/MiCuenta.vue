@@ -1,70 +1,151 @@
+ 
 <script setup>
 import { ref } from 'vue';
 import { registrarCliente, iniciarSesionCliente } from '../services/authService';
 
 const emit = defineEmits(['cerrar', 'iniciar-sesion']);
 
-// Controlar la vista actual de la cuenta
 const vistaActual = ref('opciones');
 
-// Datos del formulario de inicio de sesión
+// Inicio de sesión
 const telefono = ref('');
 const password = ref('');
+const errorLogin = ref('');
 
-// Datos del formulario de registro
+const erroresLogin = ref({});
+const camposLoginTocados = ref({});
+
+// Registro
 const nombreRegistro = ref('');
 const telefonoRegistro = ref('');
 const passwordRegistro = ref('');
 const confirmarPassword = ref('');
 const direccionRegistro = ref('');
 
-// Mensaje de error del registro
 const errorRegistro = ref('');
+const erroresRegistro = ref({});
+const camposRegistroTocados = ref({});
 
-const errorLogin = ref('');
-
-// Mostrar u ocultar la contraseña
+// Mostrar u ocultar contraseñas
 const mostrarPassword = ref(false);
+const mostrarPasswordRegistro = ref(false);
+const mostrarConfirmarPassword = ref(false);
 
-// Cerrar la ventana y regresar a las opciones
+// Cerrar modal
 const cerrarModal = () => {
     vistaActual.value = 'opciones';
 };
 
-// Validar los datos del registro
+// Validaciones del inicio de sesión
+const validarCampoLogin = (campo) => {
+    let mensaje = '';
+
+    if (campo === 'telefono') {
+        if (!telefono.value.trim()) {
+            mensaje = 'El número telefónico es obligatorio.';
+        } else if (!/^3\d{9}$/.test(telefono.value)) {
+            mensaje = 'Ingresa un número telefónico válido.';
+        }
+    }
+
+    if (campo === 'password') {
+        if (!password.value.trim()) {
+            mensaje = 'La contraseña es obligatoria.';
+        }
+    }
+
+    erroresLogin.value = {
+        ...erroresLogin.value,
+        [campo]: mensaje
+    };
+
+    return !mensaje;
+};
+
+const validarLogin = () => {
+    camposLoginTocados.value = {
+        telefono: true,
+        password: true
+    };
+
+    const telefonoValido = validarCampoLogin('telefono');
+    const passwordValido = validarCampoLogin('password');
+
+    return telefonoValido && passwordValido;
+};
+
+// Validaciones del registro
+const validarCampoRegistro = (campo) => {
+    let mensaje = '';
+
+    if (campo === 'nombreRegistro') {
+        if (!nombreRegistro.value.trim()) {
+            mensaje = 'El nombre completo es obligatorio.';
+        } else if (nombreRegistro.value.trim().length < 3) {
+            mensaje = 'El nombre debe tener mínimo 3 caracteres.';
+        }
+    }
+
+    if (campo === 'telefonoRegistro') {
+        if (!telefonoRegistro.value.trim()) {
+            mensaje = 'El número telefónico es obligatorio.';
+        } else if (!/^3\d{9}$/.test(telefonoRegistro.value)) {
+            mensaje = 'Ingresa un número telefónico válido.';
+        }
+    }
+
+    if (campo === 'passwordRegistro') {
+        if (!passwordRegistro.value) {
+            mensaje = 'La contraseña es obligatoria.';
+        } else if (passwordRegistro.value.length < 8) {
+            mensaje = 'La contraseña debe tener mínimo 8 caracteres.';
+        }
+    }
+
+    if (campo === 'confirmarPassword') {
+        if (!confirmarPassword.value) {
+            mensaje = 'Debes confirmar tu contraseña.';
+        } else if (passwordRegistro.value !== confirmarPassword.value) {
+            mensaje = 'Las contraseñas no coinciden.';
+        }
+    }
+
+    erroresRegistro.value = {
+        ...erroresRegistro.value,
+        [campo]: mensaje
+    };
+
+    return !mensaje;
+};
+
 const validarRegistro = () => {
+    camposRegistroTocados.value = {
+        nombreRegistro: true,
+        telefonoRegistro: true,
+        passwordRegistro: true,
+        confirmarPassword: true
+    };
+
+    const nombreValido = validarCampoRegistro('nombreRegistro');
+    const telefonoValido = validarCampoRegistro('telefonoRegistro');
+    const passwordValido = validarCampoRegistro('passwordRegistro');
+    const confirmarValido = validarCampoRegistro('confirmarPassword');
+
+    return (
+        nombreValido &&
+        telefonoValido &&
+        passwordValido &&
+        confirmarValido
+    );
+};
+
+// Registrar cuenta
+const registrarCuenta = async () => {
     errorRegistro.value = '';
 
-    if (!nombreRegistro.value.trim()) {
-        errorRegistro.value = 'Ingresa tu nombre completo.';
-        return false;
-    }
-
-    if (!/^3\d{9}$/.test(telefonoRegistro.value)) {
-        errorRegistro.value = 'Ingresa un número telefónico válido.';
-        return false;
-    }
-
-    if (passwordRegistro.value.length < 8) {
-        errorRegistro.value = 'La contraseña debe tener mínimo 8 caracteres.';
-        return false;
-    }
-
-    if (passwordRegistro.value !== confirmarPassword.value) {
-        errorRegistro.value = 'Las contraseñas no coinciden.';
-        return false;
-    }
-
-    return true;
-}; 
-
-// Registrar una nueva cuenta de cliente
-const registrarCuenta = async () => {
     if (!validarRegistro()) {
         return;
     }
-
-    errorRegistro.value = '';
 
     try {
         const respuesta = await registrarCliente({
@@ -83,13 +164,13 @@ const registrarCuenta = async () => {
     }
 };
 
-// Iniciar sesión de un cliente
+// Iniciar sesión
 const iniciarSesion = async () => {
+    errorLogin.value = '';
+
     if (!validarLogin()) {
         return;
     }
-
-    errorLogin.value = '';
 
     try {
         const respuesta = await iniciarSesionCliente({
@@ -97,13 +178,9 @@ const iniciarSesion = async () => {
             password: password.value
         });
 
-        // Guardar el token de autenticación
         localStorage.setItem('tokenCliente', respuesta.token);
-
-        // Guardar los datos del cliente
         localStorage.setItem('cliente', JSON.stringify(respuesta.cliente));
 
-        // Notificar que el inicio de sesión fue exitoso
         console.log('Inicio de sesión exitoso:', respuesta);
 
         emit('iniciar-sesion', respuesta.cliente);
@@ -115,24 +192,6 @@ const iniciarSesion = async () => {
             'No fue posible iniciar sesión. Verifica tus datos.';
     }
 };
-
-// Validar los datos del inicio de sesión
-const validarLogin = () => {
-    errorLogin.value = '';
-
-    if (!/^3\d{9}$/.test(telefono.value)) {
-        errorLogin.value = 'Ingresa un número telefónico válido.';
-        return false;
-    }
-
-    if (!password.value.trim()) {
-        errorLogin.value = 'Ingresa tu contraseña.';
-        return false;
-    }
-
-    return true;
-};
-
 </script>
 
 <template>
@@ -147,12 +206,15 @@ const validarLogin = () => {
                 &times;
             </button>
 
-            <h2>Mi cuenta</h2>
+            <div v-if="vistaActual === 'opciones'">
+                <h2>Mi cuenta</h2>
 
-            <p class="descripcion-cuenta">
-                Accede a tu cuenta para disfrutar de una experiencia más cómoda.
-            </p>
+                <p class="descripcion-cuenta">
+                    Accede a tu cuenta para disfrutar de una experiencia más cómoda.
+                </p>
+            </div>
 
+            <!-- OPCIONES -->
             <div v-if="vistaActual === 'opciones'" class="opciones-cuenta">
 
                 <button @click="vistaActual = 'login'">
@@ -169,7 +231,13 @@ const validarLogin = () => {
 
             </div>
 
-            <div v-else-if="vistaActual === 'login'" class="formulario-cuenta">
+            <!-- INICIO DE SESIÓN -->
+            <form
+                v-else-if="vistaActual === 'login'"
+                class="formulario-cuenta"
+                novalidate
+                @submit.prevent="iniciarSesion"
+            >
                 <h3>Iniciar sesión</h3>
 
                 <div class="campo-cuenta">
@@ -182,12 +250,19 @@ const validarLogin = () => {
                         inputmode="numeric"
                         placeholder="Ej. 3001234567"
                         autocomplete="tel"
+                        :class="{ 'campo-invalido': erroresLogin.telefono }"
+                        @blur="validarCampoLogin('telefono')"
+                        @input="camposLoginTocados.telefono && validarCampoLogin('telefono')"
                     >
+
+                    <small v-if="erroresLogin.telefono" class="mensaje-error-campo">
+                        {{ erroresLogin.telefono }}
+                    </small>
                 </div>
 
                 <div class="campo-cuenta">
                     <label for="passwordLogin">Contraseña</label>
-            
+
                     <div class="contenedor-password">
                         <input
                             id="passwordLogin"
@@ -195,8 +270,11 @@ const validarLogin = () => {
                             :type="mostrarPassword ? 'text' : 'password'"
                             placeholder="Ingresa tu contraseña"
                             autocomplete="current-password"
+                            :class="{ 'campo-invalido': erroresLogin.password }"
+                            @blur="validarCampoLogin('password')"
+                            @input="camposLoginTocados.password && validarCampoLogin('password')"
                         >
-            
+
                         <button
                             type="button"
                             class="boton-ver-password"
@@ -206,41 +284,63 @@ const validarLogin = () => {
                             {{ mostrarPassword ? 'Ocultar' : 'Mostrar' }}
                         </button>
                     </div>
+
+                    <small v-if="erroresLogin.password" class="mensaje-error-campo">
+                        {{ erroresLogin.password }}
+                    </small>
                 </div>
 
                 <p v-if="errorLogin" class="mensaje-error-cuenta">
                     {{ errorLogin }}
                 </p>
-            
+
                 <button
-                    type="button"
+                    type="submit"
                     class="boton-enviar-cuenta"
-                    @click="iniciarSesion()"
                 >
                     Iniciar sesión
                 </button>
-            
-                <button class="boton-volver-cuenta" @click="vistaActual = 'opciones'">
+
+                <button
+                    type="button"
+                    class="boton-volver-cuenta"
+                    @click="vistaActual = 'opciones'"
+                >
                     Volver
                 </button>
-            </div>
+            </form>
 
-            <div v-else-if="vistaActual === 'registro'" class="formulario-cuenta">
+            <!-- REGISTRO -->
+            <form
+                v-else-if="vistaActual === 'registro'"
+                class="formulario-cuenta"
+                novalidate
+                @submit.prevent="registrarCuenta"
+            >
                 <h3>Crear cuenta</h3>
-            
+
                 <div class="campo-cuenta">
                     <label for="nombreRegistro">Nombre completo</label>
+
                     <input
                         id="nombreRegistro"
                         v-model.trim="nombreRegistro"
                         type="text"
                         placeholder="Ingresa tu nombre completo"
                         autocomplete="name"
+                        :class="{ 'campo-invalido': erroresRegistro.nombreRegistro }"
+                        @blur="validarCampoRegistro('nombreRegistro')"
+                        @input="camposRegistroTocados.nombreRegistro && validarCampoRegistro('nombreRegistro')"
                     >
+
+                    <small v-if="erroresRegistro.nombreRegistro" class="mensaje-error-campo">
+                        {{ erroresRegistro.nombreRegistro }}
+                    </small>
                 </div>
 
                 <div class="campo-cuenta">
                     <label for="telefonoRegistro">Número telefónico</label>
+
                     <input
                         id="telefonoRegistro"
                         v-model.trim="telefonoRegistro"
@@ -248,33 +348,79 @@ const validarLogin = () => {
                         inputmode="numeric"
                         placeholder="Ej. 3001234567"
                         autocomplete="tel"
+                        :class="{ 'campo-invalido': erroresRegistro.telefonoRegistro }"
+                        @blur="validarCampoRegistro('telefonoRegistro')"
+                        @input="camposRegistroTocados.telefonoRegistro && validarCampoRegistro('telefonoRegistro')"
                     >
+
+                    <small v-if="erroresRegistro.telefonoRegistro" class="mensaje-error-campo">
+                        {{ erroresRegistro.telefonoRegistro }}
+                    </small>
                 </div>
 
                 <div class="campo-cuenta">
                     <label for="passwordRegistro">Contraseña</label>
-                    <input
-                        id="passwordRegistro"
-                        v-model="passwordRegistro"
-                        type="password"
-                        placeholder="Mínimo 8 caracteres"
-                        autocomplete="new-password"
-                    >
+
+                    <div class="contenedor-password">
+                        <input
+                            id="passwordRegistro"
+                            v-model="passwordRegistro"
+                            :type="mostrarPasswordRegistro ? 'text' : 'password'"
+                            placeholder="Mínimo 8 caracteres"
+                            autocomplete="new-password"
+                            :class="{ 'campo-invalido': erroresRegistro.passwordRegistro }"
+                            @blur="validarCampoRegistro('passwordRegistro')"
+                            @input="camposRegistroTocados.passwordRegistro && validarCampoRegistro('passwordRegistro')"
+                        >
+
+                        <button
+                            type="button"
+                            class="boton-ver-password"
+                            @click="mostrarPasswordRegistro = !mostrarPasswordRegistro"
+                            :aria-label="mostrarPasswordRegistro ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+                        >
+                            {{ mostrarPasswordRegistro ? 'Ocultar' : 'Mostrar' }}
+                        </button>
+                    </div>
+
+                    <small v-if="erroresRegistro.passwordRegistro" class="mensaje-error-campo">
+                        {{ erroresRegistro.passwordRegistro }}
+                    </small>
                 </div>
-            
+
                 <div class="campo-cuenta">
                     <label for="confirmarPassword">Confirmar contraseña</label>
-                    <input
-                        id="confirmarPassword"
-                        v-model="confirmarPassword"
-                        type="password"
-                        placeholder="Repite tu contraseña"
-                        autocomplete="new-password"
-                    >
+
+                    <div class="contenedor-password">
+                        <input
+                            id="confirmarPassword"
+                            v-model="confirmarPassword"
+                            :type="mostrarConfirmarPassword ? 'text' : 'password'"
+                            placeholder="Repite tu contraseña"
+                            autocomplete="new-password"
+                            :class="{ 'campo-invalido': erroresRegistro.confirmarPassword }"
+                            @blur="validarCampoRegistro('confirmarPassword')"
+                            @input="camposRegistroTocados.confirmarPassword && validarCampoRegistro('confirmarPassword')"
+                        >
+
+                        <button
+                            type="button"
+                            class="boton-ver-password"
+                            @click="mostrarConfirmarPassword = !mostrarConfirmarPassword"
+                            :aria-label="mostrarConfirmarPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+                        >
+                            {{ mostrarConfirmarPassword ? 'Ocultar' : 'Mostrar' }}
+                        </button>
+                    </div>
+
+                    <small v-if="erroresRegistro.confirmarPassword" class="mensaje-error-campo">
+                        {{ erroresRegistro.confirmarPassword }}
+                    </small>
                 </div>
-            
+
                 <div class="campo-cuenta">
                     <label for="direccionRegistro">Dirección (opcional)</label>
+
                     <input
                         id="direccionRegistro"
                         v-model.trim="direccionRegistro"
@@ -287,19 +433,22 @@ const validarLogin = () => {
                 <p v-if="errorRegistro" class="mensaje-error-cuenta">
                     {{ errorRegistro }}
                 </p>
-            
+
                 <button
-                   type="button"
-                   class="boton-enviar-cuenta"
-                   @click="registrarCuenta()"
+                    type="submit"
+                    class="boton-enviar-cuenta"
                 >
-                   Crear cuenta
+                    Crear cuenta
                 </button>
-            
-                <button class="boton-volver-cuenta" @click="vistaActual = 'opciones'">
+
+                <button
+                    type="button"
+                    class="boton-volver-cuenta"
+                    @click="vistaActual = 'opciones'"
+                >
                     Volver
                 </button>
-            </div>
+            </form>
         </div>
     </div>
 </template>
@@ -376,8 +525,7 @@ const validarLogin = () => {
     opacity: 0.85;
 }
 
-
-/* Formulario de cuenta */
+/* Formularios */
 .formulario-cuenta {
     display: flex;
     flex-direction: column;
@@ -405,6 +553,7 @@ const validarLogin = () => {
 
 .campo-cuenta input {
     width: 100%;
+    box-sizing: border-box;
     padding: 12px;
     border: 1px solid var(--borde);
     border-radius: 9px;
@@ -419,10 +568,31 @@ const validarLogin = () => {
     box-shadow: 0 0 0 2px rgba(113, 61, 37, 0.12);
 }
 
+/* Campos inválidos */
+.campo-cuenta input.campo-invalido {
+    border-color: var(--error);
+    background: #FFF9F7;
+}
+
+.campo-cuenta input.campo-invalido:focus {
+    border-color: var(--error);
+    box-shadow: 0 0 0 2px rgba(185, 75, 56, 0.12);
+}
+
+/* Mensajes debajo de los campos */
+.mensaje-error-campo {
+    display: block;
+    color: var(--error);
+    font-size: 12px;
+    line-height: 1.3;
+}
+
+/* Contraseñas */
 .contenedor-password {
     position: relative;
     display: flex;
     align-items: center;
+    width: 100%;
 }
 
 .contenedor-password input {
@@ -437,8 +607,14 @@ const validarLogin = () => {
     color: var(--marca);
     font-size: 12px;
     font-weight: 600;
+    cursor: pointer;
 }
 
+.boton-ver-password:hover {
+    color: var(--marca-hover);
+}
+
+/* Botones */
 .boton-enviar-cuenta,
 .boton-volver-cuenta {
     width: 100%;
@@ -446,6 +622,7 @@ const validarLogin = () => {
     border: 1px solid var(--marca);
     border-radius: 9px;
     font-weight: 600;
+    cursor: pointer;
 }
 
 .boton-enviar-cuenta {
@@ -463,6 +640,7 @@ const validarLogin = () => {
     opacity: 0.85;
 }
 
+/* Error general del servidor */
 .mensaje-error-cuenta {
     margin: 0;
     color: var(--error);
