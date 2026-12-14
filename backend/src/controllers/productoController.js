@@ -299,6 +299,86 @@ const cambiarDisponibilidad = async (req, res) => {
     }
 };
 
+// Eliminar un producto del catálogo
+const eliminarProducto = async (req, res) => {
+    try {
+        const { id } = req.params;
+
+        if (!Number.isInteger(Number(id)) || Number(id) <= 0) {
+            return res.status(400).json({
+                mensaje: 'El identificador del producto no es válido'
+            });
+        }
+
+        const resultado = await pool.query(`
+            DELETE FROM productos
+            WHERE id_producto = $1
+            RETURNING *
+        `, [id]);
+
+        if (resultado.rows.length === 0) {
+            return res.status(404).json({
+                mensaje: 'Producto no encontrado'
+            });
+        }
+
+        res.json({
+            mensaje: 'Producto eliminado correctamente',
+            producto: resultado.rows[0]
+        });
+
+    } catch (error) {
+        console.error('Error al eliminar producto:', error.message);
+
+        res.status(500).json({
+            mensaje: 'Error al eliminar el producto'
+        });
+    }
+};
+// Actualizar el precio de un producto
+const actualizarPrecioProducto = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const { precio } = req.body;
+
+        if (
+            !Number.isInteger(Number(id)) ||
+            Number(id) <= 0 ||
+            precio === undefined ||
+            !Number.isFinite(Number(precio)) ||
+            Number(precio) < 0
+        ) {
+            return res.status(400).json({
+                mensaje: 'El identificador o el precio no son válidos'
+            });
+        }
+
+        const resultado = await pool.query(`
+            UPDATE productos
+            SET precio = $1
+            WHERE id_producto = $2
+            RETURNING *
+        `, [precio, id]);
+
+        if (resultado.rows.length === 0) {
+            return res.status(404).json({
+                mensaje: 'Producto no encontrado'
+            });
+        }
+
+        res.json({
+            mensaje: 'Precio actualizado correctamente',
+            producto: resultado.rows[0]
+        });
+
+    } catch (error) {
+        console.error('Error al actualizar precio:', error.message);
+
+        res.status(500).json({
+            mensaje: 'Error al actualizar el precio'
+        });
+    }
+};
 
 module.exports = {
     obtenerProductos,
@@ -307,5 +387,7 @@ module.exports = {
     obtenerProductoPorId,
     registrarProducto,
     actualizarProducto,
-    cambiarDisponibilidad
+    cambiarDisponibilidad,
+    eliminarProducto,
+    actualizarPrecioProducto
 };

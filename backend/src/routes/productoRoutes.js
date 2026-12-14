@@ -9,7 +9,9 @@ const {
     obtenerProductoPorId,
     registrarProducto,
     actualizarProducto,
-    cambiarDisponibilidad
+    cambiarDisponibilidad,
+    eliminarProducto,
+actualizarPrecioProducto
 } = require('../controllers/productoController');
 
 // Consultar productos
@@ -35,5 +37,11 @@ router.put('/productos/:id', actualizarProducto);
 
 // Cambiar disponibilidad de un producto
 router.patch('/productos/:id/disponibilidad', cambiarDisponibilidad);
+
+// Eliminar un producto (US-19)
+router.delete('/productos/:id', eliminarProducto);
+
+// Actualizar el precio de un producto (US-20)
+router.patch('/productos/:id/precio', actualizarPrecioProducto);
 
 module.exports = router;
