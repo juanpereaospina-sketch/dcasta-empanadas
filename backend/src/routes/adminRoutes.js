@@ -10,6 +10,12 @@ const {
     verificarToken,
     soloAdmin
 } = require('../middlewares/verificarToken');
+const {
+    obtenerCategoriasAdmin,
+    crearCategoria,
+    actualizarCategoria,
+    cambiarEstadoCategoria
+} = require('../controllers/categoriaController');
 
 // Inicio de sesión del administrador
 router.post('/admin/login', iniciarSesionAdmin);
@@ -20,5 +26,11 @@ router.get('/admin/panel', verificarToken, soloAdmin, (req, res) => {
         mensaje: 'Acceso autorizado al panel administrativo'
     });
 });
+
+// Administración de categorías
+router.get('/admin/categorias', verificarToken, soloAdmin, obtenerCategoriasAdmin);
+router.post('/admin/categorias', verificarToken, soloAdmin, crearCategoria);
+router.put('/admin/categorias/:id', verificarToken, soloAdmin, actualizarCategoria);
+router.patch('/admin/categorias/:id/estado', verificarToken, soloAdmin, cambiarEstadoCategoria);
 
 module.exports = router;

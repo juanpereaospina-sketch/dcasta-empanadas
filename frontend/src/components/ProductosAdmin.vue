@@ -1,13 +1,15 @@
 
 <script setup>
-import { ref, onMounted } from 'vue';
+import { ref, onMounted, onBeforeUnmount } from 'vue';
 import {
     obtenerProductosAdmin,
     obtenerCategoriasAdmin,
     registrarProducto,
     actualizarProducto,
     eliminarProducto,
-    actualizarPrecioProducto
+    actualizarPrecioProducto,
+    cambiarDisponibilidadProducto,
+    resolverImagenProducto
 } from '../services/catalogoService';
 
 const productos = ref([]);
@@ -20,12 +22,17 @@ const error = ref('');
 
 const editando = ref(false);
 const productoEditando = ref(null);
+const vistaPreviaImagen = ref('');
+const imagenTemporal = ref('');
+const imagenInputKey = ref(0);
+const actualizandoDisponibilidad = ref([]);
 
 const formulario = ref({
     nombre: '',
     descripcion: '',
     precio: '',
     imagen_url: '',
+    imagen: null,
     disponible: true,
     id_categoria: ''
 });
@@ -56,12 +63,56 @@ const limpiarFormulario = () => {
         descripcion: '',
         precio: '',
         imagen_url: '',
+        imagen: null,
         disponible: true,
         id_categoria: ''
     };
 
+    if (imagenTemporal.value) {
+        URL.revokeObjectURL(imagenTemporal.value);
+        imagenTemporal.value = '';
+    }
+
+    vistaPreviaImagen.value = '';
+    imagenInputKey.value += 1;
     editando.value = false;
     productoEditando.value = null;
+};
+
+const seleccionarImagen = (evento) => {
+    const imagen = evento.target.files?.[0];
+    if (!imagen) return;
+
+    mensaje.value = '';
+    error.value = '';
+
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(imagen.type)) {
+        descartarImagenTemporal();
+        error.value = 'La imagen debe ser JPG, PNG o WebP.';
+        evento.target.value = '';
+        return;
+    }
+
+    if (imagen.size > 5 * 1024 * 1024) {
+        descartarImagenTemporal();
+        error.value = 'La imagen no puede superar los 5 MB.';
+        evento.target.value = '';
+        return;
+    }
+
+    descartarImagenTemporal();
+
+    formulario.value.imagen = imagen;
+    imagenTemporal.value = URL.createObjectURL(imagen);
+    vistaPreviaImagen.value = imagenTemporal.value;
+};
+
+const descartarImagenTemporal = () => {
+    if (imagenTemporal.value) URL.revokeObjectURL(imagenTemporal.value);
+
+    imagenTemporal.value = '';
+    formulario.value.imagen = null;
+    vistaPreviaImagen.value = resolverImagenProducto(formulario.value.imagen_url) || '';
 };
 
 const guardarProducto = async () => {
@@ -117,14 +168,20 @@ const guardarProducto = async () => {
 };
 
 const editarProducto = (producto) => {
+    if (imagenTemporal.value) URL.revokeObjectURL(imagenTemporal.value);
+
+    imagenInputKey.value += 1;
     productoEditando.value = producto.id_producto;
     editando.value = true;
+    vistaPreviaImagen.value = resolverImagenProducto(producto.imagen_url) || '';
+    imagenTemporal.value = '';
 
     formulario.value = {
         nombre: producto.nombre || '',
         descripcion: producto.descripcion || '',
         precio: producto.precio,
         imagen_url: producto.imagen_url || '',
+        imagen: null,
         disponible: producto.disponible,
         id_categoria: String(producto.id_categoria)
     };
@@ -189,7 +246,37 @@ const cambiarPrecio = async (producto) => {
     }
 };
 
+const alternarDisponibilidad = async (producto) => {
+    mensaje.value = '';
+    error.value = '';
+    actualizandoDisponibilidad.value = [
+        ...actualizandoDisponibilidad.value,
+        producto.id_producto
+    ];
+
+    try {
+        const respuesta = await cambiarDisponibilidadProducto(
+            producto.id_producto,
+            !producto.disponible
+        );
+        mensaje.value = respuesta.mensaje ||
+            'Disponibilidad actualizada correctamente.';
+        await cargarDatos();
+    } catch (err) {
+        error.value = err.response?.data?.mensaje ||
+            'No fue posible cambiar la disponibilidad.';
+    } finally {
+        actualizandoDisponibilidad.value =
+            actualizandoDisponibilidad.value.filter(
+                (id) => id !== producto.id_producto
+            );
+    }
+};
+
 onMounted(cargarDatos);
+onBeforeUnmount(() => {
+    if (imagenTemporal.value) URL.revokeObjectURL(imagenTemporal.value);
+});
 </script>
 
 <template>
@@ -237,13 +324,18 @@ onMounted(cargarDatos);
                 </div>
 
                 <div>
-                    <label for="imagen-producto">URL de imagen</label>
+                    <label for="imagen-producto">Fotografía del producto</label>
                     <input
+                        :key="imagenInputKey"
                         id="imagen-producto"
-                        v-model="formulario.imagen_url"
-                        type="url"
-                        placeholder="URL de la imagen"
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        @change="seleccionarImagen"
                     >
+                    <small>JPG, PNG o WebP. Máximo 5 MB.</small>
+                    <div v-if="vistaPreviaImagen" class="producto-imagen-vista-previa">
+                        <img :src="vistaPreviaImagen" alt="Vista previa de la fotografía">
+                    </div>
                 </div>
 
                 <div>
@@ -294,8 +386,8 @@ onMounted(cargarDatos);
                 </button>
             </form>
 
-            <p v-if="mensaje">{{ mensaje }}</p>
-            <p v-if="error">{{ error }}</p>
+            <p v-if="mensaje" class="admin-mensaje" role="status">{{ mensaje }}</p>
+            <p v-if="error" class="admin-error" role="alert">{{ error }}</p>
         </div>
 
         <div class="lista-productos">
@@ -308,31 +400,64 @@ onMounted(cargarDatos);
             </p>
 
             <div v-else>
-                <div
+                <article
                     v-for="producto in productos"
                     :key="producto.id_producto"
+                    class="producto-admin-tarjeta"
                 >
-                    <h4>{{ producto.nombre }}</h4>
-                    <p>{{ producto.descripcion }}</p>
-                    <p>Precio: ${{ producto.precio }}</p>
-                    <p>Categoría: {{ producto.categoria }}</p>
-                    <p>
-                        Disponibilidad:
-                        {{ producto.disponible ? 'Disponible' : 'No disponible' }}
-                    </p>
+                    <div class="producto-admin-resumen">
+                        <img
+                            v-if="producto.imagen_url"
+                            :src="resolverImagenProducto(producto.imagen_url)"
+                            :alt="producto.nombre"
+                        >
+                        <div>
+                            <h4>{{ producto.nombre }}</h4>
+                            <p>{{ producto.descripcion }}</p>
+                            <p>Precio: ${{ producto.precio }}</p>
+                            <p>Categoría: {{ producto.categoria }}</p>
+                        </div>
+                    </div>
 
-                    <button @click="editarProducto(producto)">
-                        Editar producto
-                    </button>
+                    <div class="producto-admin-acciones">
+                        <span
+                            :class="[
+                                'producto-estado',
+                                producto.disponible ? 'estado-disponible' : 'estado-no-disponible'
+                            ]"
+                        >
+                            {{ producto.disponible ? 'Disponible' : 'No disponible' }}
+                        </span>
+                        <button
+                            class="boton-secundario"
+                            :disabled="actualizandoDisponibilidad.includes(producto.id_producto)"
+                            @click="alternarDisponibilidad(producto)"
+                        >
+                            {{
+                                actualizandoDisponibilidad.includes(producto.id_producto)
+                                    ? 'Actualizando...'
+                                    : producto.disponible
+                                        ? 'Marcar no disponible'
+                                        : 'Marcar disponible'
+                            }}
+                        </button>
 
-                    <button @click="cambiarPrecio(producto)">
-                        Actualizar precio
-                    </button>
+                        <button class="boton-secundario" @click="editarProducto(producto)">
+                            Editar producto
+                        </button>
 
-                    <button @click="eliminarProductoCatalogo(producto.id_producto)">
-                        Eliminar producto
-                    </button>
-                </div>
+                        <button class="boton-secundario" @click="cambiarPrecio(producto)">
+                            Actualizar precio
+                        </button>
+
+                        <button
+                            class="boton-peligro"
+                            @click="eliminarProductoCatalogo(producto.id_producto)"
+                        >
+                            Eliminar producto
+                        </button>
+                    </div>
+                </article>
             </div>
         </div>
     </section>
