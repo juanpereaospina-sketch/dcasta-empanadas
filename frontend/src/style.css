@@ -349,6 +349,12 @@ img {
     color: var(--marca);
 }
 
+.panel-admin-menu nav button.menu-activo {
+    background: var(--beige);
+    color: var(--marca);
+    font-weight: 800;
+}
+
 .panel-admin-modulos {
     min-width: 0;
     min-height: 420px;
@@ -468,4 +474,279 @@ img {
         font-size: 20px;
     }
 
+}
+
+.productos-admin > p,
+.categorias-admin > p {
+    color: var(--texto-secundario);
+    line-height: 1.6;
+}
+
+.formulario-producto,
+.categoria-formulario {
+    margin: 24px 0 30px;
+    padding: 22px;
+    border: 1px solid rgba(184, 159, 122, 0.4);
+    border-radius: 12px;
+    background: #FFFEFA;
+}
+
+.formulario-producto h3,
+.lista-productos h3,
+.categorias-admin-lista h3 {
+    color: var(--marca);
+}
+
+.formulario-producto form {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.formulario-producto form > div {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.formulario-producto label,
+.categoria-formulario label {
+    color: var(--marca);
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.formulario-producto input:not([type="checkbox"]),
+.formulario-producto textarea,
+.formulario-producto select,
+.categoria-formulario input {
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    padding: 10px 12px;
+    border: 1px solid var(--borde);
+    border-radius: 8px;
+    background: var(--blanco);
+    color: var(--texto);
+    font: inherit;
+}
+
+.formulario-producto textarea {
+    min-height: 85px;
+    resize: vertical;
+}
+
+.formulario-producto input[type="checkbox"] {
+    accent-color: var(--marca);
+}
+
+.formulario-producto small {
+    color: var(--texto-secundario);
+    font-size: 12px;
+}
+
+.producto-imagen-vista-previa {
+    width: 110px;
+    height: 90px;
+    overflow: hidden;
+    border: 1px solid rgba(184, 159, 122, 0.4);
+    border-radius: 8px;
+    background: var(--beige);
+}
+
+.producto-imagen-vista-previa img,
+.producto-admin-resumen > img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.formulario-producto form > button,
+.categoria-formulario-controles > button,
+.producto-admin-acciones button,
+.categoria-admin-acciones button {
+    min-height: 40px;
+    padding: 9px 13px;
+    border: 1px solid var(--marca);
+    border-radius: 8px;
+    background: var(--marca);
+    color: var(--blanco);
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.formulario-producto form > button:hover,
+.categoria-formulario-controles > button:hover,
+.producto-admin-acciones button:hover,
+.categoria-admin-acciones button:hover {
+    background: var(--marca-hover);
+}
+
+.formulario-producto button:disabled,
+.producto-admin-acciones button:disabled,
+.categoria-formulario-controles button:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+}
+
+.formulario-producto form > button[type="button"],
+.boton-secundario,
+.categoria-admin-acciones .boton-secundario {
+    border-color: var(--borde);
+    background: var(--blanco);
+    color: var(--marca);
+}
+
+.formulario-producto form > button[type="button"]:hover,
+.boton-secundario:hover,
+.categoria-admin-acciones .boton-secundario:hover {
+    background: var(--beige);
+}
+
+.boton-peligro,
+.categoria-admin-acciones .boton-peligro {
+    border-color: var(--error) !important;
+    background: var(--blanco) !important;
+    color: var(--error) !important;
+}
+
+.boton-peligro:hover,
+.categoria-admin-acciones .boton-peligro:hover {
+    background: #FCE9E5 !important;
+}
+
+.admin-mensaje,
+.admin-error {
+    margin: 12px 0;
+    padding: 11px 13px;
+    border-radius: 8px;
+    font-size: 13px;
+}
+
+.admin-mensaje {
+    background: #E8F2E6;
+    color: var(--exito);
+}
+
+.admin-error {
+    background: #FCE9E5;
+    color: var(--error);
+}
+
+.lista-productos,
+.categorias-admin-lista {
+    display: grid;
+    gap: 12px;
+}
+
+.producto-admin-tarjeta,
+.categoria-admin-tarjeta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    padding: 16px;
+    border: 1px solid rgba(184, 159, 122, 0.4);
+    border-radius: 11px;
+    background: #FFFEFA;
+}
+
+.producto-admin-resumen {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    min-width: 0;
+}
+
+.producto-admin-resumen > img {
+    flex: 0 0 86px;
+    width: 86px;
+    height: 86px;
+    border-radius: 9px;
+    background: var(--beige);
+}
+
+.producto-admin-resumen h4,
+.categoria-admin-tarjeta h4 {
+    margin: 0 0 7px;
+    color: var(--marca);
+}
+
+.producto-admin-resumen p {
+    margin: 3px 0;
+    color: var(--texto-secundario);
+    font-size: 13px;
+}
+
+.producto-admin-acciones,
+.categoria-admin-acciones {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.producto-estado {
+    display: inline-flex;
+    align-items: center;
+    width: fit-content;
+    padding: 6px 9px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.estado-disponible {
+    background: #E8F2E6;
+    color: var(--exito);
+}
+
+.estado-no-disponible {
+    background: #FCE9E5;
+    color: var(--error);
+}
+
+.categoria-formulario-controles {
+    display: flex;
+    gap: 9px;
+    margin-top: 9px;
+}
+
+.categoria-formulario-controles input {
+    flex: 1;
+}
+
+@media (max-width: 768px) {
+    .producto-admin-tarjeta,
+    .categoria-admin-tarjeta {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .producto-admin-acciones,
+    .categoria-admin-acciones {
+        justify-content: flex-start;
+    }
+}
+
+@media (max-width: 600px) {
+    .formulario-producto form {
+        grid-template-columns: 1fr;
+    }
+
+    .categoria-formulario-controles {
+        flex-direction: column;
+    }
+
+    .producto-admin-resumen {
+        align-items: flex-start;
+    }
+
+    .producto-admin-resumen > img {
+        flex-basis: 68px;
+        width: 68px;
+        height: 68px;
+    }
 }

@@ -26,7 +26,12 @@
    1. IMPORTACIONES
    ========================================================================== */
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
-import { obtenerCatalogo, obtenerDetalleProducto } from '../services/catalogoService';
+import {
+    obtenerCatalogo,
+    obtenerCategoriasCatalogo,
+    obtenerDetalleProducto,
+    resolverImagenProducto
+} from '../services/catalogoService';
 import MiCuenta from './MiCuenta.vue';
 import { obtenerPerfilCliente } from '../services/authService';
 import PerfilCliente from './PerfilCliente.vue';
@@ -42,12 +47,7 @@ const emit = defineEmits(['abrir-admin']);
 const NUMERO_WHATSAPP = '573174340952';
 
 // Categorías disponibles en el catálogo
-const categorias = [
-    'Todas',
-    'Gourmet',
-    'Especiales',
-    'Tradicionales'
-];
+const categorias = ref(['Todas']);
 
 /* ==========================================================================
    3. ESTADO
@@ -323,6 +323,19 @@ const cargarCatalogo = async () => {
 
     } finally {
         cargando.value = false;
+    }
+};
+
+const cargarCategoriasCatalogo = async () => {
+    try {
+        const resultado = await obtenerCategoriasCatalogo();
+        categorias.value = ['Todas', ...resultado.map((categoria) => categoria.nombre)];
+
+        if (!categorias.value.includes(categoriaSeleccionada.value)) {
+            categoriaSeleccionada.value = 'Todas';
+        }
+    } catch (err) {
+        console.error('Error al consultar las categorías del catálogo:', err);
     }
 };
 
@@ -660,6 +673,7 @@ onMounted(() => {
     window.addEventListener('popstate', controlarHistorial);
 
     cargarCatalogo();
+    cargarCategoriasCatalogo();
     cargarSesionCliente();
 });
 
@@ -807,7 +821,7 @@ onBeforeUnmount(() => {
             <div class="carrito-producto-imagen">
                 <img
                     v-if="producto.imagen_url"
-                    :src="producto.imagen_url"
+                    :src="resolverImagenProducto(producto.imagen_url)"
                     :alt="producto.nombre"
                 >
 
@@ -1097,7 +1111,7 @@ onBeforeUnmount(() => {
         <div class="detalle-imagen">
             <img
                 v-if="productoSeleccionado.imagen_url"
-                :src="productoSeleccionado.imagen_url"
+                :src="resolverImagenProducto(productoSeleccionado.imagen_url)"
                 :alt="productoSeleccionado.nombre"
             >
 
@@ -1280,7 +1294,7 @@ onBeforeUnmount(() => {
                             <div class="producto-imagen">
                                 <img
                                     v-if="producto.imagen_url"
-                                    :src="producto.imagen_url"
+                                    :src="resolverImagenProducto(producto.imagen_url)"
                                     :alt="producto.nombre"
                                 >
 

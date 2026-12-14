@@ -12,3 +12,4 @@ frontend/.env
 
 # Archivos generados
 dist/
+backend/uploads/

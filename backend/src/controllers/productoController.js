@@ -1,4 +1,62 @@
 const pool = require('../config/database');
+const fs = require('fs/promises');
+const path = require('path');
+const crypto = require('crypto');
+
+const extensionesImagenes = {
+    'image/jpeg': '.jpg',
+    'image/png': '.png',
+    'image/webp': '.webp'
+};
+
+const guardarImagenProducto = async (imagen) => {
+    if (!imagen) return null;
+
+    const nombreArchivo = `${crypto.randomBytes(16).toString('hex')}${extensionesImagenes[imagen.mimetype]}`;
+    const directorioImagenes = path.join(__dirname, '..', '..', 'uploads');
+    const rutaArchivo = path.join(directorioImagenes, nombreArchivo);
+
+    await fs.mkdir(directorioImagenes, { recursive: true });
+    await fs.writeFile(rutaArchivo, imagen.buffer, { flag: 'wx' });
+
+    return {
+        url: `/uploads/${nombreArchivo}`,
+        ruta: rutaArchivo
+    };
+};
+
+const eliminarImagen = async (imagen) => {
+    if (!imagen) return;
+
+    try {
+        await fs.unlink(imagen.ruta);
+    } catch (error) {
+        console.error('Error al limpiar una imagen de producto:', error.message);
+    }
+};
+
+const eliminarImagenAnterior = async (url) => {
+    const prefijo = '/uploads/';
+    if (!url?.startsWith(prefijo)) return;
+
+    const nombreArchivo = url.slice(prefijo.length);
+    if (!nombreArchivo || path.basename(nombreArchivo) !== nombreArchivo) return;
+
+    try {
+        await fs.unlink(path.join(__dirname, '..', '..', 'uploads', nombreArchivo));
+    } catch (error) {
+        if (error.code !== 'ENOENT') {
+            console.error('Error al limpiar la fotografía anterior:', error.message);
+        }
+    }
+};
+
+const normalizarDisponibilidad = (valor) => {
+    if (valor === undefined) return true;
+    if (valor === true || valor === 'true') return true;
+    if (valor === false || valor === 'false') return false;
+    return null;
+};
 
 // Obtener todos los productos con su categoría
 const obtenerProductos = async (req, res) => {
@@ -134,6 +192,8 @@ const obtenerCategorias = async (req, res) => {
 
 // Registrar un nuevo producto
 const registrarProducto = async (req, res) => {
+    let imagenGuardada;
+
     try {
         const {
             nombre,
@@ -142,20 +202,24 @@ const registrarProducto = async (req, res) => {
             imagen_url,
             disponible,
             id_categoria
-        } = req.body;
+        } = req.body || {};
+        const categoriaId = Number(id_categoria);
+        const disponibilidad = normalizarDisponibilidad(disponible);
 
         // Validar campos obligatorios
-        if (!nombre || precio === undefined || !id_categoria) {
+        if (!nombre?.trim() || precio === undefined || !Number.isInteger(categoriaId) || categoriaId <= 0) {
             return res.status(400).json({
                 mensaje: 'El nombre, precio y categoría son obligatorios'
             });
         }
 
-        if (!Number.isFinite(Number(precio)) || Number(precio) < 0) {
+        if (!Number.isFinite(Number(precio)) || Number(precio) < 0 || disponibilidad === null) {
             return res.status(400).json({
-                mensaje: 'El precio debe ser un número válido mayor o igual a cero'
+                mensaje: 'Verifica el precio y la disponibilidad del producto'
             });
         }
+
+        imagenGuardada = await guardarImagenProducto(req.file);
 
         const resultado = await pool.query(`
             INSERT INTO productos (
@@ -172,9 +236,9 @@ const registrarProducto = async (req, res) => {
             nombre.trim(),
             descripcion || null,
             precio,
-            imagen_url || null,
-            disponible ?? true,
-            id_categoria
+            imagenGuardada?.url || imagen_url || null,
+            disponibilidad,
+            categoriaId
         ]);
 
         res.status(201).json({
@@ -183,6 +247,7 @@ const registrarProducto = async (req, res) => {
         });
 
     } catch (error) {
+        await eliminarImagen(imagenGuardada);
         console.error('Error al registrar producto:', error.message);
 
         res.status(500).json({
@@ -194,6 +259,8 @@ const registrarProducto = async (req, res) => {
 
 // Editar un producto existente
 const actualizarProducto = async (req, res) => {
+    let imagenGuardada;
+
     try {
         const { id } = req.params;
         const {
@@ -203,19 +270,28 @@ const actualizarProducto = async (req, res) => {
             imagen_url,
             disponible,
             id_categoria
-        } = req.body;
+        } = req.body || {};
+        const imagenAnterior = imagen_url;
+        const categoriaId = Number(id_categoria);
+        const disponibilidad = normalizarDisponibilidad(disponible);
 
         if (
+            !Number.isInteger(Number(id)) ||
+            Number(id) <= 0 ||
             !nombre?.trim() ||
             precio === undefined ||
             !Number.isFinite(Number(precio)) ||
             Number(precio) < 0 ||
-            !Number.isInteger(Number(id_categoria))
+            !Number.isInteger(categoriaId) ||
+            categoriaId <= 0 ||
+            disponibilidad === null
         ) {
             return res.status(400).json({
                 mensaje: 'Verifica el nombre, precio y categoría'
             });
         }
+
+        imagenGuardada = await guardarImagenProducto(req.file);
 
         const resultado = await pool.query(`
             UPDATE productos
@@ -232,17 +308,20 @@ const actualizarProducto = async (req, res) => {
             nombre.trim(),
             descripcion || null,
             precio,
-            imagen_url || null,
-            disponible ?? true,
-            id_categoria,
+            imagenGuardada?.url || imagen_url || null,
+            disponibilidad,
+            categoriaId,
             id
         ]);
 
         if (resultado.rows.length === 0) {
+            await eliminarImagen(imagenGuardada);
             return res.status(404).json({
                 mensaje: 'Producto no encontrado'
             });
         }
+
+        if (req.file) await eliminarImagenAnterior(imagenAnterior);
 
         res.json({
             mensaje: 'Producto actualizado correctamente',
@@ -250,6 +329,7 @@ const actualizarProducto = async (req, res) => {
         });
 
     } catch (error) {
+        await eliminarImagen(imagenGuardada);
         console.error('Error al actualizar producto:', error.message);
 
         res.status(500).json({
@@ -262,11 +342,15 @@ const actualizarProducto = async (req, res) => {
 const cambiarDisponibilidad = async (req, res) => {
     try {
         const { id } = req.params;
-        const { disponible } = req.body;
+        const { disponible } = req.body || {};
 
-        if (typeof disponible !== 'boolean') {
+        if (
+            !Number.isInteger(Number(id)) ||
+            Number(id) <= 0 ||
+            typeof disponible !== 'boolean'
+        ) {
             return res.status(400).json({
-                mensaje: 'La disponibilidad debe ser true o false'
+                mensaje: 'El identificador o la disponibilidad no son válidos'
             });
         }
 

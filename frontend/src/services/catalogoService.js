@@ -1,5 +1,41 @@
 import api from './api';
 
+const encabezadosAdmin = () => ({
+    Authorization: `Bearer ${localStorage.getItem('tokenAdmin')}`
+});
+
+const prepararProducto = (datos) => {
+    if (!datos.imagen) return datos;
+
+    const formulario = new FormData();
+
+    Object.entries(datos).forEach(([campo, valor]) => {
+        if (campo !== 'imagen' && valor !== undefined && valor !== null) {
+            formulario.append(campo, valor);
+        }
+    });
+
+    formulario.append('imagen', datos.imagen);
+    return formulario;
+};
+
+const opcionesProducto = (datos) => ({
+    headers: {
+        ...encabezadosAdmin(),
+        ...(typeof FormData !== 'undefined' && datos instanceof FormData
+            ? { 'Content-Type': 'multipart/form-data' }
+            : {})
+    }
+});
+
+export const resolverImagenProducto = (imagenUrl) => {
+    if (!imagenUrl?.startsWith('/uploads/')) return imagenUrl;
+
+    const apiUrl = import.meta.env.VITE_API_URL || `${window.location.origin}/api`;
+    const apiOrigin = new URL(apiUrl, window.location.origin).origin;
+    return new URL(imagenUrl, apiOrigin).toString();
+};
+
 // Obtener los productos disponibles del catálogo
 export const obtenerCatalogo = async () => {
     try {
@@ -10,6 +46,11 @@ export const obtenerCatalogo = async () => {
         console.error('Error al consultar el catálogo:', error);
         throw error;
     }
+};
+
+export const obtenerCategoriasCatalogo = async () => {
+    const respuesta = await api.get('/categorias');
+    return respuesta.data;
 };
 
 // Obtener el detalle de un producto específico
@@ -27,9 +68,7 @@ export const obtenerDetalleProducto = async (id) => {
 export const obtenerProductosAdmin = async () => {
     try {
         const respuesta = await api.get('/productos', {
-            headers: {
-                Authorization: `Bearer ${localStorage.getItem('tokenAdmin')}`
-            }
+            headers: encabezadosAdmin()
         });
 
         return respuesta.data;
@@ -43,7 +82,9 @@ export const obtenerProductosAdmin = async () => {
 // Obtener las categorías disponibles
 export const obtenerCategoriasAdmin = async () => {
     try {
-        const respuesta = await api.get('/categorias');
+        const respuesta = await api.get('/admin/categorias', {
+            headers: encabezadosAdmin()
+        });
         return respuesta.data;
 
     } catch (error) {
@@ -55,11 +96,12 @@ export const obtenerCategoriasAdmin = async () => {
 // Registrar un nuevo producto
 export const registrarProducto = async (datos) => {
     try {
-        const respuesta = await api.post('/productos', datos, {
-            headers: {
-                Authorization: `Bearer ${localStorage.getItem('tokenAdmin')}`
-            }
-        });
+        const producto = prepararProducto(datos);
+        const respuesta = await api.post(
+            '/productos',
+            producto,
+            opcionesProducto(producto)
+        );
 
         return respuesta.data;
 
@@ -73,17 +115,58 @@ export const registrarProducto = async (datos) => {
 // Modificar la información de un producto (US-18)
 export const actualizarProducto = async (id, datos) => {
     try {
-        const respuesta = await api.put(`/productos/${id}`, datos, {
-            headers: {
-                Authorization: `Bearer ${localStorage.getItem('tokenAdmin')}`
-            }
-        });
+        const producto = prepararProducto(datos);
+        const respuesta = await api.put(
+            `/productos/${id}`,
+            producto,
+            opcionesProducto(producto)
+        );
 
         return respuesta.data;
     } catch (error) {
         console.error('Error al actualizar el producto:', error);
         throw error;
     }
+};
+
+export const cambiarDisponibilidadProducto = async (id, disponible) => {
+    const respuesta = await api.patch(
+        `/productos/${id}/disponibilidad`,
+        { disponible },
+        { headers: encabezadosAdmin() }
+    );
+
+    return respuesta.data;
+};
+
+export const crearCategoria = async (nombre) => {
+    const respuesta = await api.post(
+        '/admin/categorias',
+        { nombre },
+        { headers: encabezadosAdmin() }
+    );
+
+    return respuesta.data;
+};
+
+export const actualizarCategoria = async (id, nombre) => {
+    const respuesta = await api.put(
+        `/admin/categorias/${id}`,
+        { nombre },
+        { headers: encabezadosAdmin() }
+    );
+
+    return respuesta.data;
+};
+
+export const cambiarEstadoCategoria = async (id, estado) => {
+    const respuesta = await api.patch(
+        `/admin/categorias/${id}/estado`,
+        { estado },
+        { headers: encabezadosAdmin() }
+    );
+
+    return respuesta.data;
 };
 
 // Eliminar un producto del catálogo (US-19)
