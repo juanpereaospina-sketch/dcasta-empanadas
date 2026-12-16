@@ -1985,3 +1985,600 @@ img {
 .catalogo-barra {
     margin-bottom: 30px !important;
 }
+
+
+/* =========================================================
+   MEJORAS FINALES - GESTIÓN DE CATEGORÍAS
+   ========================================================= */
+
+.categorias-admin {
+    width: 100%;
+    color: var(--texto);
+}
+
+.categorias-admin-encabezado {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    margin-bottom: 25px;
+}
+
+.categorias-admin-encabezado h2 {
+    margin-bottom: 7px;
+    color: var(--marca);
+    font-size: 25px;
+}
+
+.categorias-admin-encabezado p {
+    margin-bottom: 0;
+    color: var(--texto-secundario);
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.categorias-admin-contador {
+    flex-shrink: 0;
+    padding: 9px 13px;
+    border: 1px solid rgba(184, 159, 122, 0.35);
+    border-radius: 20px;
+    background: var(--beige);
+    color: var(--marca);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+/* Formulario */
+.categoria-formulario {
+    margin: 0 0 25px;
+    padding: 22px;
+    border: 1px solid rgba(184, 159, 122, 0.35);
+    border-radius: 13px;
+    background: #FFFEFA;
+}
+
+.categoria-formulario-encabezado h3 {
+    margin-bottom: 6px;
+    color: var(--marca);
+    font-size: 17px;
+}
+
+.categoria-formulario-encabezado p {
+    margin-bottom: 18px;
+    color: var(--texto-secundario);
+    font-size: 12px;
+}
+
+.categoria-formulario > label {
+    display: block;
+    margin-bottom: 8px;
+    color: var(--marca);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.categoria-formulario-controles {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 0;
+}
+
+.categoria-formulario-controles input {
+    flex: 1;
+    min-width: 0;
+    min-height: 43px;
+    padding: 10px 12px;
+    border: 1px solid var(--borde);
+    border-radius: 8px;
+    outline: none;
+    background: var(--blanco);
+    color: var(--texto);
+    font: inherit;
+    font-size: 12px;
+}
+
+.categoria-formulario-controles input:focus {
+    border-color: var(--terracota);
+    box-shadow: 0 0 0 3px rgba(168, 93, 42, 0.1);
+}
+
+.categoria-formulario-controles button {
+    min-height: 43px;
+    padding: 10px 15px;
+    white-space: nowrap;
+}
+
+/* Encabezado del listado */
+.categorias-admin-lista {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.categorias-admin-lista-encabezado {
+    margin-bottom: 5px;
+}
+
+.categorias-admin-lista-encabezado h3 {
+    margin-bottom: 5px;
+    color: var(--marca);
+    font-size: 18px;
+}
+
+.categorias-admin-lista-encabezado p {
+    margin-bottom: 0;
+    color: var(--texto-secundario);
+    font-size: 12px;
+}
+
+/* Tarjetas */
+.categoria-admin-tarjeta {
+    min-height: 88px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    padding: 16px 18px;
+    border: 1px solid rgba(184, 159, 122, 0.35);
+    border-radius: 12px;
+    background: #FFFEFA;
+    transition: border-color 0.2s, box-shadow 0.2s, transform 0.2s;
+}
+
+.categoria-admin-tarjeta:hover {
+    border-color: var(--borde);
+    box-shadow: 0 5px 15px rgba(113, 61, 37, 0.07);
+    transform: translateY(-1px);
+}
+
+.categoria-admin-informacion {
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+
+.categoria-admin-icono {
+    width: 43px;
+    height: 43px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 11px;
+    background: var(--beige);
+    color: var(--terracota);
+    font-size: 21px;
+}
+
+.categoria-admin-datos {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 7px;
+}
+
+.categoria-admin-datos h4 {
+    margin: 0;
+    color: var(--marca);
+    font-size: 14px;
+    font-weight: 800;
+    overflow-wrap: anywhere;
+}
+
+.categoria-admin-datos .producto-estado {
+    padding: 5px 9px;
+    font-size: 10px;
+}
+
+/* Acciones */
+.categoria-admin-acciones {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+.categoria-admin-acciones button {
+    min-width: 85px;
+    min-height: 36px;
+    padding: 8px 12px;
+    border-radius: 7px;
+    font-size: 11px;
+}
+
+.categoria-admin-acciones .categoria-boton-activar {
+    border: 1px solid rgba(79, 128, 80, 0.35);
+    background: #EAF3E8;
+    color: var(--exito);
+}
+
+.categoria-admin-acciones .categoria-boton-activar:hover {
+    background: #DCEBDD;
+}
+
+.categoria-admin-acciones button:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+}
+
+/* Estados vacíos y de carga */
+.categorias-admin-estado {
+    min-height: 150px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 25px;
+    border: 1px dashed var(--borde);
+    border-radius: 12px;
+    background: #FFFEFA;
+    text-align: center;
+}
+
+.categorias-admin-estado p {
+    margin: 0;
+    color: var(--texto-secundario);
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+.categorias-admin-estado h4 {
+    margin: 0;
+    color: var(--marca);
+    font-size: 15px;
+}
+
+/* Modal de desactivación */
+.productos-modal-confirmacion .productos-btn-confirmar-eliminar:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+}
+
+/* Adaptación móvil */
+@media (max-width: 600px) {
+    .categorias-admin-encabezado {
+        align-items: flex-start;
+    }
+
+    .categoria-formulario-controles {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .categoria-formulario-controles button {
+        width: 100%;
+    }
+
+    .categoria-admin-tarjeta {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 15px;
+    }
+
+    .categoria-admin-acciones {
+        width: 100%;
+    }
+
+    .categoria-admin-acciones button {
+        flex: 1;
+    }
+}
+
+
+/* VALIDACIÓN DEL CAMPO DE CATEGORÍAS */
+
+.categoria-campo-contenedor {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.categoria-campo-contenedor input.campo-invalido {
+    border: 1px solid var(--error) !important;
+    outline: none;
+    box-shadow: 0 0 0 2px rgba(185, 75, 56, 0.10);
+}
+
+.categoria-campo-contenedor .campo-error {
+    margin: 0;
+    padding-left: 2px;
+    color: var(--error);
+    font-size: 11px;
+    font-weight: 600;
+}
+
+@media (max-width: 600px) {
+    .categoria-campo-contenedor {
+        width: 100%;
+        flex-basis: 100%;
+    }
+}
+
+
+/* EVITAR QUE EL BOTÓN SE DESPLACE CON EL ERROR */
+
+.categoria-formulario-controles {
+    align-items: flex-start;
+}
+
+.categoria-campo-contenedor {
+    position: relative;
+}
+
+.categoria-formulario-controles > button {
+    margin-top: 0;
+    flex-shrink: 0;
+}
+
+
+/* PIE DE PÁGINA - AJUSTE DE ALINEACIÓN */
+
+.pie-pagina {
+    background: var(--marca);
+    color: var(--blanco);
+    padding: 32px 0 0;
+    margin-top: 45px;
+}
+
+/* Zona principal: dos columnas */
+.pie-pagina-contenido {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 50px;
+    align-items: start;
+    text-align: left;
+    padding-top: 0;
+    padding-bottom: 32px;
+}
+
+/* Marca */
+.pie-pagina-marca {
+    text-align: left;
+    justify-self: start;
+}
+
+.pie-pagina-marca strong {
+    display: block;
+    font-size: 16px;
+    font-weight: 800;
+    margin: 0 0 12px;
+    color: var(--blanco);
+}
+
+.pie-pagina-marca p {
+    color: var(--beige);
+    font-size: 13px;
+    line-height: 1.7;
+    max-width: 280px;
+    margin: 0;
+}
+
+/* Contacto */
+.pie-pagina-contacto {
+    width: 100%;
+    max-width: 360px;
+    justify-self: end;
+    text-align: right;
+}
+
+.pie-pagina-contacto h3 {
+    font-size: 16px;
+    font-weight: 800;
+    margin: 0 0 12px;
+    color: var(--durazno, var(--amarillo));
+}
+
+.pie-pagina-whatsapp {
+    display: inline-block;
+    color: var(--beige);
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    margin-bottom: 14px;
+}
+
+.pie-pagina-whatsapp:hover {
+    color: var(--amarillo);
+}
+
+/* Íconos de redes */
+.pie-pagina-redes {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px;
+    margin-top: 0;
+}
+
+.pie-pagina-redes a {
+    width: 44px;
+    height: 44px;
+    flex: 0 0 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: var(--blanco);
+    color: var(--marca);
+    margin: 0;
+    padding: 0;
+    text-decoration: none;
+    transition: transform 0.2s ease, background 0.2s ease;
+}
+
+.pie-pagina-redes a:hover {
+    transform: translateY(-3px);
+    background: var(--amarillo);
+}
+
+.pie-pagina-redes svg {
+    width: 21px;
+    height: 21px;
+    fill: currentColor;
+}
+
+.pie-pagina-redes .red-instagram svg {
+    fill: none;
+}
+
+.pie-pagina-redes .red-instagram svg circle:last-child {
+    fill: currentColor;
+}
+
+.pie-pagina-redes a:focus-visible {
+    outline: 2px solid var(--amarillo);
+    outline-offset: 4px;
+}
+
+/* Barra inferior: una sola línea */
+.pie-pagina-final {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+
+    border-top: 1px solid rgba(255, 253, 245, 0.2);
+
+    margin-top: 0;
+    padding-top: 20px;
+    padding-bottom: 20px;
+}
+
+.pie-pagina-final small {
+    color: var(--beige);
+    font-size: 13px;
+    margin: 0;
+    padding: 0;
+    border: none;
+    line-height: 1.4;
+}
+
+.pie-pagina-acceso-admin {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+
+    color: var(--beige);
+    font-size: 13px;
+    line-height: 1.4;
+    text-decoration: none;
+    margin: 0;
+    padding: 0;
+    border: none;
+
+    transition: color 0.2s ease;
+}
+
+.pie-pagina-acceso-admin:hover {
+    color: var(--blanco);
+    text-decoration: underline;
+}
+
+.pie-pagina-acceso-admin svg {
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+/* Adaptación para celulares */
+@media (max-width: 650px) {
+    .pie-pagina {
+        padding-top: 28px;
+    }
+
+    .pie-pagina-contenido {
+        grid-template-columns: 1fr;
+        gap: 25px;
+        padding-bottom: 28px;
+    }
+
+    .pie-pagina-marca,
+    .pie-pagina-contacto {
+        justify-self: center;
+        text-align: center;
+    }
+
+    .pie-pagina-marca p {
+        margin: 0 auto;
+    }
+
+    .pie-pagina-redes {
+        justify-content: center;
+    }
+
+    .pie-pagina-final {
+        flex-direction: column;
+        justify-content: center;
+        text-align: center;
+        gap: 12px;
+        padding-top: 18px;
+        padding-bottom: 18px;
+    }
+}
+
+
+/* AJUSTES PUNTUALES DEL PIE DE PÁGINA */
+
+/* 1. Eliminar separador corto del copyright */
+.pie-pagina-final small {
+    border: none !important;
+    border-top: none !important;
+    padding-top: 0;
+    margin-top: 0;
+}
+
+/* 2. Simetría de las dos columnas */
+.pie-pagina-contenido {
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+}
+
+.pie-pagina-marca {
+    justify-self: start;
+    text-align: left;
+}
+
+.pie-pagina-contacto {
+    justify-self: end;
+    text-align: right;
+}
+
+/* Títulos iguales */
+.pie-pagina-marca strong,
+.pie-pagina-contacto h3 {
+    font-size: 16px;
+    line-height: 1.4;
+    margin-bottom: 12px;
+}
+
+/* Descripción izquierda */
+.pie-pagina-marca p {
+    max-width: 290px;
+    margin: 0;
+    color: var(--beige);
+    font-size: 15px;
+    font-weight: 500;
+    line-height: 1.6;
+}
+
+/* WhatsApp con las mismas dimensiones tipográficas */
+.pie-pagina-whatsapp {
+    font-size: 15px;
+    line-height: 1.6;
+    font-weight: 500;
+    color: var(--beige);
+    margin-bottom: 14px;
+}

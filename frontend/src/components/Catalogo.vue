@@ -92,6 +92,9 @@ const mostrarPerfil = ref(false);
 // Cliente que tiene una sesión activa
 const clienteAutenticado = ref(null);
 
+// Indicar si el usuario decidió continuar como invitado
+const esInvitado = ref(false);
+
 /* ---------- 3.4 Resumen y datos del cliente ---------- */
 
 // Controlar la visualización del resumen
@@ -140,6 +143,7 @@ const calcularSubtotal = (producto) => {
 // Recibir los datos del cliente cuando inicia sesión
 const manejarInicioSesion = (cliente) => {
     clienteAutenticado.value = cliente;
+    esInvitado.value = false;
 
     // Cargar sus datos en el resumen del pedido
     datosCliente.value = {
@@ -147,6 +151,12 @@ const manejarInicioSesion = (cliente) => {
         telefono: cliente.telefono || '',
         direccion: cliente.direccion || ''
     };
+};
+
+// Continuar navegando como invitado
+const continuarComoInvitado = () => {
+    esInvitado.value = true;
+    mostrarMiCuenta.value = false;
 };
 
 // Actualizar los datos del cliente después de editar su perfil
@@ -166,6 +176,7 @@ const cerrarSesionCliente = () => {
     localStorage.removeItem('cliente');
 
     clienteAutenticado.value = null;
+    esInvitado.value = false;
     mostrarPerfil.value = false;
 };
 
@@ -756,7 +767,12 @@ onBeforeUnmount(() => {
                 </svg>
 
                 <span>
-                    {{ clienteAutenticado ? `Hola, ${clienteAutenticado.nombre_completo}` : 'Mi cuenta' }}
+                    {{ clienteAutenticado
+                        ? `Hola, ${clienteAutenticado.nombre_completo}`
+                        : esInvitado
+                            ? 'Invitado'
+                            : 'Mi cuenta'
+                    }}
                 </span>
             </button>
 
@@ -768,6 +784,7 @@ onBeforeUnmount(() => {
         <MiCuenta
             v-if="mostrarMiCuenta"
             @cerrar="mostrarMiCuenta = false"
+            @continuar-invitado="continuarComoInvitado"
             @iniciar-sesion="manejarInicioSesion"
         />
 
@@ -1344,17 +1361,105 @@ onBeforeUnmount(() => {
 
         </main>
 
-        <!-- Pie de página -->
-        <footer class="pie-pagina">
-            <div class="contenedor">
-                <strong>D'CASTA EMPANADAS</strong>
-                <p>Congeladas · Precocidas · Hechas con amor</p>
-                <small>© 2026 D'Casta Empanadas</small>
-                <a href="#" @click.prevent="$emit('abrir-admin')">
-                    Acceso administrativo
-                </a>
-            </div>
-        </footer>
+        
+<!-- Pie de página -->
+<footer class="pie-pagina">
+    <div class="contenedor pie-pagina-contenido">
+
+        <!-- Marca -->
+        <div class="pie-pagina-marca">
+            <strong>D'CASTA EMPANADAS</strong>
+            <p>
+                Empanadas congeladas y precocidas,
+                hechas para compartir y disfrutar.
+            </p>
+        </div>
+
+        <!-- Contacto -->
+        
+<div class="pie-pagina-contacto">
+    <h3>Contáctanos</h3>
+
+    <a
+        class="pie-pagina-whatsapp"
+        href="https://wa.me/573174340952"
+        target="_blank"
+        rel="noopener noreferrer"
+    >
+        Escríbenos por WhatsApp · +57 317 434 0952
+    </a>
+
+    <div class="pie-pagina-redes">
+
+        <a
+            href="https://wa.me/573174340952"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="WhatsApp"
+            title="WhatsApp"
+            class="red-whatsapp"
+        >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M20.5 3.5A11.8 11.8 0 0 0 2 17.7L.5 23.5l6-1.5A11.8 11.8 0 0 0 20.5 3.5ZM12 21a9.7 9.7 0 0 1-4.9-1.3l-.4-.2-3.6.9 1-3.5-.3-.4A9.8 9.8 0 1 1 12 21Zm5.4-7.3c-.3-.2-1.8-.9-2.1-1-.3-.1-.5-.2-.7.2-.2.3-.8 1-1 1.2-.2.2-.4.2-.7.1-.3-.2-1.3-.5-2.5-1.6-.9-.8-1.5-1.8-1.7-2.1-.2-.3 0-.5.1-.6l.5-.6c.2-.2.2-.4.3-.5.1-.2 0-.4 0-.6s-.7-1.7-1-2.3c-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.6.1-.9.4-.3.3-1.1 1.1-1.1 2.6s1.1 3 1.3 3.2c.2.2 2.1 3.2 5.1 4.5.7.3 1.3.5 1.7.6.7.2 1.4.2 1.9.1.6-.1 1.8-.7 2-1.4.3-.7.3-1.3.2-1.4-.1-.2-.3-.3-.6-.4Z"/>
+            </svg>
+        </a>
+
+        <a
+            href="https://www.facebook.com/profile.php?id=100086363149392&locale=es_LA"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Facebook"
+            title="Facebook"
+            class="red-facebook"
+        >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M13.5 21v-8h2.7l.4-3.1h-3.1v-2c0-.9.3-1.5 1.6-1.5h1.7V3.6c-.3 0-1.3-.1-2.5-.1-2.5 0-4.2 1.5-4.2 4.3v2.1H7.3V13h2.8v8h3.4Z"/>
+            </svg>
+        </a>
+
+        <a
+            href="https://www.instagram.com/dcastaempanadas/"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Instagram"
+            title="Instagram"
+            class="red-instagram"
+        >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="2"/>
+                <circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/>
+                <circle cx="17.5" cy="6.8" r="1.2"/>
+            </svg>
+        </a>
+
+    </div>
+</div>
+
+
+    </div>
+
+    <!-- Barra inferior -->
+    <div class="contenedor pie-pagina-final">
+
+        <small>
+            © 2026 D'Casta Empanadas. Todos los derechos reservados.
+        </small>
+
+        <a
+            href="#"
+            class="pie-pagina-acceso-admin"
+            @click.prevent="$emit('abrir-admin')"
+        >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="5" y="10" width="14" height="11" rx="2"/>
+                <path d="M8 10V7a4 4 0 0 1 8 0v3"/>
+            </svg>
+            Acceso administrativo
+        </a>
+
+    </div>
+</footer>
+
 
     </div>
 </template>

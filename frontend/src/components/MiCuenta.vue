@@ -225,10 +225,9 @@ const iniciarSesion = async () => {
                     Crear cuenta
                 </button>
 
-                <button @click="$emit('cerrar')">
+                <button @click="$emit('continuar-invitado')">
                     Continuar como invitado
                 </button>
-
             </div>
 
             <!-- INICIO DE SESIÓN -->
